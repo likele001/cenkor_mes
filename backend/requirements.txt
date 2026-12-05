@@ -8,7 +8,7 @@
 # 为什么两套并存：客户环境 Python 版本、已装包都可能不同，全量 == 反而装不上；
 # 而排查「线上能跑、新机器跑不起来」这类问题时，lock 是唯一可比对的基准。
 #
-fastapi>=0.110.0
+fastapi>=0.136.3
 uvicorn[standard]>=0.27.0
 SQLAlchemy>=2.0.36
 alembic>=1.13.0
