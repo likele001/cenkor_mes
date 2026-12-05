@@ -128,27 +128,27 @@ cd cenkor_mes
 
 没有 git 时，在 GitHub 页面点 **Code → Download ZIP**，解压后进入目录即可。内网 / 无外网环境请用离线安装包，见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) 的 1.5 节。
 
-#### 第 3 步：生成 `.env`（首次安装建议执行）
+#### 第 3 步：生成根目录 `.env`（Docker 部署必做）
 
-仓库根 `.env` 只放编排层变量：对外端口、访问地址、JWT 密钥。
+`docker-compose.yml` 只从**同目录（仓库根）**读取 `.env` 做变量插值：对外端口、`PUBLIC_BASE_URL`、`JWT_SECRET` 都由这里提供。后端容器内的配置由 compose 的 `environment` 注入，**不要**把 `.env` 放进 `backend/`——`backend/.env` 只在下文「方式二：手动启动」时使用。
 
 ```bash
 cp .env.example .env
-# 生成并写入强随机密钥（≥32 位）；没有 python3 可用 openssl rand -base64 48
-python3 -c "import secrets;print('JWT_SECRET='+secrets.token_urlsafe(48))" >> .env
+# 生成强随机密钥（≥32 位）；没有 python3 可用 openssl rand -base64 48
+python3 -c "import secrets;print(secrets.token_urlsafe(48))"
 ```
 
-按需修改 `.env`：
+把打印出的随机串**替换** `.env` 中已有的 `JWT_SECRET=` 那一行（示例值是已知不安全值，不改会被容器拒绝；不要另起一行追加，避免重复键）：
 
 ```ini
 APP_PORT=8000          # 后端 API 对外端口（容器内固定 8000）
 WEB_ADMIN_PORT=8080    # 管理后台对外端口
 WEB_H5_PORT=8081       # 员工 H5 对外端口
 PUBLIC_BASE_URL=http://localhost:8080   # 部署到域名后改成 https://mes.example.com
-JWT_SECRET=...         # 上面命令生成的随机串
+JWT_SECRET=<上一步生成的随机串>         # 替换示例值，勿追加第二行
 ```
 
-> 不建 `.env` 也能启动：容器入口会自动生成**临时** JWT 密钥，但容器重启后密钥变化，所有用户需重新登录。正式环境务必配置固定密钥。
+> 不建 `.env` 或没替换示例密钥也能启动：容器入口会自动生成**临时** JWT 密钥，但容器重启后密钥变化，所有用户需重新登录。正式环境务必配置固定密钥。
 
 #### 第 4 步：启动
 
@@ -299,9 +299,11 @@ BACKEND_PORT=8500 ./start.sh        # 后端端口被占用时，前端自动跟
 
 ## 常用配置（`.env`）
 
+> 位置区分：Docker 部署改**仓库根 `.env`**（compose 只从这里读）；手动启动改 **`backend/.env`**（后端进程从工作目录读取）。
+
 | 项 | 说明 |
 |----|------|
-| `JWT_SECRET` | JWT 密钥，生产建议 ≥32 位随机串，缺失时容器入口自动生成临时密钥 |
+| `JWT_SECRET` | JWT 密钥，生产必须 ≥32 位强随机串且不能是示例值；缺失或为示例值时容器入口只生成临时密钥（重启失效） |
 | `APP_PORT` / `WEB_ADMIN_PORT` / `WEB_H5_PORT` | Docker 部署的对外端口 |
 | `DB_URL` | MySQL 连接串 |
 | `STORAGE_DRIVER` | 本地磁盘 / 阿里云 OSS / 腾讯云 COS / 七牛 |

@@ -171,3 +171,9 @@ docs/pending/process-manufacturing-product-plan.md
 
 # 本地 AI 编码工具的工作目录（开发计划、会话草稿等，不入库）
 .trae/
+cenkormes-source-v2.3.5-20261205_132532.tar.gz.sha256
+
+# 运行时日志与面板生成的站点配置（不入库：日志含业务数据，面板文件按环境生成）
+backend/uvicorn.out
+frontend-landing/.user.ini
+frontend-landing/.htaccess

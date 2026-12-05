@@ -656,8 +656,9 @@ async function handleInstall(app: MarketApp) {
     const res = await installMarketApp(app.key)
     await refreshAfterLifecycle(app.key)
     notifyWorker(app, res.message || '安装成功，已即时生效')
-  } catch (e) {
+  } catch (e: any) {
     console.error('install error:', e)
+    ElMessage.error(e?.message || '安装失败，请稍后重试')
   } finally {
     installingKey.value = ''
   }
