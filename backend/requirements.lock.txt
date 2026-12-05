@@ -63,7 +63,7 @@ durationpy==0.10
 ecdsa==0.19.2
 et_xmlfile==2.0.0
 fastapi==0.136.3
-filelock==3.32.0
+filelock==4.3.0
 flatbuffers==25.12.19
 fonttools==4.63.0
 frozenlist==1.8.0
