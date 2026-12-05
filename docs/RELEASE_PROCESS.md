@@ -175,7 +175,7 @@ bash scripts/upgrade.sh --version v2.2.2      # 走正式通道，顺带验证�
 |---|---|---|---|
 | `preflight` | — | 双检出（tag → `target/`，主干 → `tooling/`），跑 `release-check.sh --root target --tag <tag>` | 版本不一致的 Release 会被静默创建，正文空壳 |
 | `github-release` | preflight | 从 CHANGELOG.json 取该版本 `description` 作正文，建/更新 Release | 只有 tag，没有 Release 页 |
-| `package` | preflight | `npm ci && build` 两个前端 → `git archive` 取跟踪文件 → 灌入 dist → 双保险删 `.env`/`backend/data` → 包内自检 → 打 tar.gz + sha256 | 客户只能拿到不含 dist 的源码快照，装上去前端空白 |
+| `package` | preflight | `npm ci && build` 两个前端 → `git archive` 取跟踪文件 → 灌入 dist → 双保险删 `.env`/`backend/data` → 包自检 → 打 tar.gz + sha256；**并生成上一版到本版的增量包** | 客户只能拿到不含 dist 的源码快照，装上去前端空白 |
 | `attach` | 上面两个 | `gh release upload --clobber` 把两个附件挂到 Release | Release 存在但「立即升级」不可用 |
 
 三个刻意的设计，别动：
@@ -217,6 +217,49 @@ find "$ROOTDIR" \( -name ".env" -o -name ".env.*" \) -delete
 
 **包自检**：`VERSION`、`backend/app/main.py`、`backend/requirements.txt` 三样缺一样就中止；
 并打印包内 `VERSION` 供人工核对。
+
+### 5.1 增量包（patch）
+
+同一版 Release 里还会挂一个增量包，日常小版本升级走它，不必下 8 MB 全量包。
+
+**命名**：`cenkormes-patch-v<FROM>-to-v<TO>-<YYYYMMDD>.tar.gz`（同目录 `.sha256`）
+**体积**：通常几百 KB
+**生成**：`bash scripts/package-patch.sh v2.3.5 v2.3.6`（CI 在 `package` job 里自动调用）
+
+**内容**：只放两个 tag 之间的差异，以 `git diff` 为准。
+
+```
+cenkormes-patch-v2.3.5-to-v2.3.6-20261205/
+├── manifest.json     版本、逐文件 sha256、删除清单、依赖/dist/env 变更标记
+├── files.sha256      应用端逐文件校验的输入
+├── files/            变更与新增的文件
+├── delete.txt        本版删除的文件（应用端按此 rm）
+└── PATCH.md          应用说明
+```
+
+**三条边界**：
+
+1. **前端 dist 按文件差量，不整包带**。dist 被 gitignore，`git diff` 看不见，所以只要
+   `frontend-admin-pro/*` 或 `frontend-h5/*` 有改动就要处理 dist。但两份 dist 加起来
+   约 7.4MB（admin 4.0MB + h5 3.4MB），整包带上增量就没意义了。CI 会下载上一版全量包
+   解压出 dist 当基线，逐文件比 sha256，只带变更/新增的分块，消失的文件写进删除清单。
+   vite 产物按内容哈希分块，改一两个页面通常只有少数 chunk 变名，实测能从 7.5MB 降到
+   几百 KB。**下载基线失败时退回整包携带**，包变大但不会坏。
+2. **不携带 `.env` / `backend/data`**。新增的环境变量键写进 `manifest.env_new`，
+   应用端只追加缺失键，不覆盖已有值。
+3. **应用端必须先版本对得上**。`apply-patch.sh` 校验 `VERSION == from_version`，
+   跨版本一律拒绝，避免「2.3.4 直接打 2.3.6 的包」这种错乱。
+
+> **自举**：v2.3.5 及以前的安装里没有 `scripts/apply-patch.sh`，`upgrade.sh` 也没有
+> `--patch`。增量包内自带一份执行器，用 `--root` 指回安装目录即可，不需要先升级脚本：
+>
+> ```bash
+> T=/tmp/p && mkdir -p $T && tar xzf cenkormes-patch-*.tar.gz -C $T
+> bash $T/*/files/scripts/apply-patch.sh --root /www/wwwroot/cenkormes cenkormes-patch-*.tar.gz
+> ```
+
+> 没有上一版版本 tag（首个版本）或上一版 VERSION 与本版相同时，CI 会跳过增量包并在
+> 日志里打 notice，不会让发版失败。此时 Release 里只有全量包，属正常。
 
 ---
 
@@ -276,17 +319,30 @@ find "$ROOTDIR" \( -name ".env" -o -name ".env.*" \) -delete
 
 ```bash
 bash scripts/upgrade.sh --list                  # 列出远端可安装版本
-bash scripts/upgrade.sh                         # 装最新正式版
+bash scripts/upgrade.sh                         # 装最新正式版（全量包）
 bash scripts/upgrade.sh --version v2.2.2        # 装指定版本（也可用于修复被改坏的文件）
+bash scripts/upgrade.sh --patch auto            # 增量升级：自动找「当前版本→最新版」的 patch 包
+bash scripts/upgrade.sh --patch ./pkg.tar.gz    # 应用本地增量包
+bash scripts/upgrade.sh --patch https://...tar.gz  # 应用远端增量包
 bash scripts/upgrade.sh --dry-run               # 只打印将执行的动作
+bash scripts/upgrade.sh --patch auto --dry-run  # 增量包：只做版本/哈希校验，不动文件
 bash scripts/upgrade.sh --skip-backup           # 跳过数据库备份（不推荐）
 bash scripts/upgrade.sh --skip-frontend         # 不换入 dist（正常不需要）
 bash scripts/upgrade.sh --repo owner/name       # 指定仓库
 bash scripts/upgrade.sh --git                   # 开发机：改回 git fetch/checkout
 ```
 
-流程：备份数据库 → 下载包 → **校验 SHA256** → 解包 → 覆盖代码 → `pip install -r requirements.txt`
-→ `alembic upgrade head` → 提示重启。
+**全量模式**流程：备份数据库 → 下载包 → **校验 SHA256** → 解包 → 覆盖代码 →
+`pip install -r requirements.txt` → `alembic upgrade head` → 提示重启。
+
+**增量模式**（`--patch`）转交 `scripts/apply-patch.sh`，多出这些保护：
+校验 `VERSION == from_version`（跨版直接拒绝）→ 逐文件 sha256 → 备份数据库 →
+快照将被覆盖的文件 → 覆盖/删除（前端产物按文件差量，旧式整目录包也兼容）→
+补缺失环境变量键 → 依赖与迁移 → **任一步失败自动还原代码、dist、.env**，并打印数据库回滚命令。
+
+> 版本发现逻辑只认 `cenkormes-vX.Y.Z.tar.gz` 这一种命名。Release 里同时挂着
+> `cenkormes-patch-*.tar.gz`，如果按「取最后一个 tar.gz」挑包，会把增量包当全量包
+> 下载，解包后找不到 `VERSION` 直接失败。这条已写进 `list_releases()` 的正则。
 
 **脚本绝不启停任何服务**。跑完必须手动重启后端（uvicorn / celery）才生效。
 完全无外网的机器：把包和 `.sha256` 拷进内网，按 [DEPLOYMENT.md 第 8.3 节](./DEPLOYMENT.md) 手动覆盖。

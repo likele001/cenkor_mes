@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # CenkorMES 升级脚本（自托管 / 裸机 / 宝塔）
 #
-# 两种模式：
+# 三种模式：
 #   artifact（默认）：从 GitHub Release 下载发布产物包，校验 SHA256 后覆盖安装。
 #                     客户机不需要 git、不需要 SSH key、也不需要 node——包里
 #                     已带预构建的前端 dist。这是产品分发的正式通道。
+#   patch  （--patch）：用增量包只覆盖两版之间的差异，几百 KB 而不是整个 8MB 包，
+#                     由 scripts/apply-patch.sh 执行（逐文件 sha256、自动回滚）。
 #   git    （--git）：git fetch + checkout，只在「开发机即部署机」时用。
 #
 # 流程：备份数据库 → 取产物包并校验 → 覆盖代码 → 更新依赖 → alembic 迁移 → 提示重启。
@@ -17,6 +19,7 @@ BACKEND="$ROOT/backend"
 ENV_FILE="$BACKEND/.env"
 
 MODE="artifact"; VERSION=""; LIST=0; DRY=0; SKIP_FE=0; SKIP_BACKUP=0; TARGET=""
+PATCH_INPUT=""; ALLOW_GIT=0
 REPO="${CENKORMES_REPO:-likele001/cenkor_mes}"
 API="${CENKORMES_GITHUB_API:-https://api.github.com}"
 
@@ -30,6 +33,12 @@ usage() {
   --skip-frontend     不换入前端 dist（正常不需要，包内已含）
   --skip-backup       跳过数据库备份（不推荐）
   --repo <owner/name> 指定 GitHub 仓库，默认 likele001/cenkor_mes
+
+增量包模式（日常小版本推荐，只覆盖差异）:
+  --patch auto        自动找「当前版本 → 最新版」的增量包并应用
+  --patch <文件>      应用本地增量包
+  --patch <URL>       下载增量包后应用
+  --dry-run           配合 --patch 只做版本/哈希校验，不改动任何文件
 
 git 模式（仅开发机）:
   --git               改用 git fetch + checkout
@@ -45,6 +54,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --version) VERSION="${2:-}"; shift 2;;
     --list) LIST=1; shift;;
+    --patch) PATCH_INPUT="${2:-}"; shift 2;;
+    --allow-git) ALLOW_GIT=1; shift;;
     --git) MODE="git"; shift;;
     --target) TARGET="${2:-}"; shift 2;;
     --repo) REPO="${2:-}"; shift 2;;
@@ -89,11 +100,17 @@ for rel in rows:
     if not re.fullmatch(r"v\d+\.\d+\.\d+", tag) or rel.get("draft") or rel.get("prerelease"):
         continue
     pkg = sha = ""
+    # 必须只认「核心包」命名 cenkormes-vX.Y.Z.tar.gz。
+    # 2026-12 起 Release 里同时挂增量包（cenkormes-patch-*-to-*.tar.gz），
+    # 它同样以 .tar.gz 结尾；旧逻辑「取最后一个 .tar.gz」会把它当核心包下载，
+    # 解包后找不到 VERSION 直接升级失败——这个坑必须在加增量包的同时堵死。
+    core_re = re.compile(r"^cenkormes-v\d+\.\d+\.\d+\.tar\.gz$")
+    sha_re = re.compile(r"^cenkormes-v\d+\.\d+\.\d+\.tar\.gz\.sha256$")
     for a in rel.get("assets") or []:
         name = a.get("name") or ""
-        if name.endswith(".tar.gz"):
+        if core_re.match(name):
             pkg = a.get("browser_download_url") or ""
-        elif name.endswith(".sha256"):
+        elif sha_re.match(name):
             sha = a.get("browser_download_url") or ""
     if pkg:
         out.append((tuple(int(x) for x in tag.lstrip("v").split(".")), tag, pkg, sha))
@@ -107,6 +124,82 @@ if [ "$LIST" = 1 ]; then
   log "仓库 $REPO 可安装版本（含产物包）"
   list_releases | awk '{print "  " $1}'
   exit 0
+fi
+
+# ================= 增量包模式 =================
+# 只负责「把包弄到本地」，真正的应用交给 apply-patch.sh：它自己做版本校验、
+# 逐文件 sha256、数据库/代码备份与失败回滚。逻辑不在这里复制一份。
+if [ -n "$PATCH_INPUT" ]; then
+  PATCH_FILE=""
+  case "$PATCH_INPUT" in
+    auto|latest)
+      CUR="$(tr -d ' \r\n' < "$ROOT/VERSION" 2>/dev/null || echo unknown)"
+      log "查找从 $CUR 出发的增量包…"
+      PATCH_URL="$(REPO="$REPO" API="$API" CUR_VER="$CUR" "$PY" - <<'PY'
+import json, os, re, sys, urllib.request
+repo, api, cur = os.environ["REPO"], os.environ["API"].rstrip("/"), os.environ["CUR_VER"]
+req = urllib.request.Request(f"{api}/repos/{repo}/releases?per_page=30",
+    headers={"Accept": "application/vnd.github+json", "User-Agent": "cenkormes-upgrade"})
+try:
+    rows = json.load(urllib.request.urlopen(req, timeout=30))
+except Exception as exc:
+    print(f"ERROR {exc}", file=sys.stderr); sys.exit(2)
+
+# 命名即契约：cenkormes-patch-<from>-to-<to>-<YYYYMMDD>.tar.gz
+pat_re = re.compile(r"^cenkormes-patch-(v\d+\.\d+\.\d+)-to-(v\d+\.\d+\.\d+)-\d{8}\.tar\.gz$")
+best = None
+for rel in rows:
+    if rel.get("draft") or rel.get("prerelease"):
+        continue
+    for a in rel.get("assets") or []:
+        m = pat_re.match(a.get("name") or "")
+        if not m or m.group(1) != cur:
+            continue
+        to = tuple(int(x) for x in m.group(2).lstrip("v").split("."))
+        if best is None or to > best[0]:
+            best = (to, m.group(2), a.get("browser_download_url") or "")
+print(best[2] if best else "NONE")
+PY
+)" || { warn "查询增量包失败，请检查网络或 --repo"; exit 1; }
+      [ "$PATCH_URL" != "NONE" ] || { warn "没有从 $CUR 出发的增量包（可能跨了多个版本，或该版未生成）；请改用全量包模式：去掉 --patch"; exit 1; }
+      PATCH_FILE="$(mktemp /tmp/cenkormes-patch.XXXXXX.tar.gz)"
+      log "下载增量包 $PATCH_URL"
+      if [ "$DRY" = 1 ]; then echo "[dry-run] curl -fL -o $PATCH_FILE $PATCH_URL"; else
+        curl -fsS --retry 3 --connect-timeout 20 -o "$PATCH_FILE" "$PATCH_URL" || { warn "下载失败"; exit 1; }
+      fi
+      ;;
+    http://*|https://*)
+      PATCH_FILE="$(mktemp /tmp/cenkormes-patch.XXXXXX.tar.gz)"
+      log "下载增量包 $PATCH_INPUT"
+      if [ "$DRY" = 1 ]; then echo "[dry-run] curl -fL -o $PATCH_FILE $PATCH_INPUT"; else
+        curl -fsS --retry 3 --connect-timeout 20 -o "$PATCH_FILE" "$PATCH_INPUT" || { warn "下载失败"; exit 1; }
+      fi
+      ;;
+    *)
+      [ -f "$PATCH_INPUT" ] || { warn "增量包不存在：$PATCH_INPUT"; exit 1; }
+      PATCH_FILE="$PATCH_INPUT"
+      ;;
+  esac
+
+  APPLY="$ROOT/scripts/apply-patch.sh"
+  EXTRA_ARGS=()
+  if [ ! -f "$APPLY" ]; then
+    # 自举：v2.3.5 及以前的安装里没有 apply-patch.sh。增量包内自带一份，
+    # 取到临时目录用 --root 指回安装目录即可，不需要先把脚本装进去。
+    warn "当前安装没有 scripts/apply-patch.sh（v2.3.5 及以前），改用增量包自带的执行器"
+    APPLY="$(mktemp /tmp/cenkormes-apply-patch.XXXXXX.sh)"
+    tar -xzf "$PATCH_FILE" -O --wildcards '*/files/scripts/apply-patch.sh' > "$APPLY" 2>/dev/null \
+      || { warn "增量包内没有 apply-patch.sh，无法自动应用；请改用全量包"; exit 1; }
+    [ -s "$APPLY" ] || { warn "取出的 apply-patch.sh 为空，请改用全量包"; exit 1; }
+    chmod +x "$APPLY"
+    EXTRA_ARGS+=("--root" "$ROOT")
+  fi
+  PATCH_ARGS=("$PATCH_FILE" "--python" "$PY" "${EXTRA_ARGS[@]}")
+  [ "$DRY" = 1 ] && PATCH_ARGS+=("--dry-run")
+  [ "$SKIP_BACKUP" = 1 ] && PATCH_ARGS+=("--skip-backup")
+  [ "$SKIP_FE" = 1 ] && PATCH_ARGS+=("--skip-frontend")
+  [ "$ALLOW_GIT" = 1 ] && PATCH_ARGS+=("--allow-git")
+  exec bash "$APPLY" "${PATCH_ARGS[@]}"
 fi
 
 # ---- 1. 备份数据库 ----

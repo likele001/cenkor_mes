@@ -109,8 +109,9 @@ jobs:
                   "\n\n### 升级方式\n"
                   "- 在线升级（推荐）：管理后台 → 系统关于 → 在线升级 → 检查更新 → 立即升级"
                   "（自动从本页附件拉取核心包并校验 SHA256）\n"
-                  "- 手动升级：下载下方核心包 `*.tar.gz` 与 `.sha256`，"
-                  "执行 `bash scripts/upgrade.sh --url <附件地址>`\n"
+                  "- 裸机（全量）：`bash scripts/upgrade.sh --url <下方核心包附件地址>`\n"
+                  "- 裸机（增量）：`bash scripts/upgrade.sh --patch <下方 patch 增量包附件地址>`"
+                  "（附件中存在 patch 包时可用；只覆盖两版差异，通常几百 KB）\n"
                   "- 若版本说明含表结构变更：升级前先备份数据库，升级时执行 "
                   "`alembic upgrade head` 并重启后端；具体影响见正文「升级影响」\n"
               )
@@ -142,6 +143,8 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ env.RELEASE_TAG }}
+          # 增量包要拿上一版 tag 做 diff，必须带完整历史与 tag
+          fetch-depth: 0
 
       - name: 准备 Node
         uses: actions/setup-node@v4
@@ -200,6 +203,58 @@ jobs:
           sha256sum "cenkormes-$TAG.tar.gz" > "cenkormes-$TAG.tar.gz.sha256"
           ls -lh "cenkormes-$TAG.tar.gz"
           cat "cenkormes-$TAG.tar.gz.sha256"
+
+      # 增量包：只覆盖上一版到本版之间的差异。全量包 8MB 左右，增量通常几百 KB，
+      # 客户机日常小版本升级走这条通道。找不到上一版（首个版本/上一版版本号相同）就跳过，
+      # 不能让「没有增量包」把整个发版卡住。
+      - name: 生成增量包（存在上一版 tag 时）
+        env:
+          TAG: ${{ env.RELEASE_TAG }}
+        run: |
+          set -euo pipefail
+          CUR_VER="$(tr -d ' \r\n' < VERSION)"
+
+          # 取本 tag 父提交上最近的版本 tag。用 git describe 而不是按创建时间排序：
+          # 创建时间受「补打 tag / 重建 tag」影响，拓扑上最近的才是真正的上一版。
+          PREV_TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' \
+                        "${TAG}^" 2>/dev/null || true)"
+          if [ -z "$PREV_TAG" ]; then
+            echo "::notice::没有上一版版本 tag，跳过增量包"
+            exit 0
+          fi
+          PREV_VER="$(git show "${PREV_TAG}:VERSION" 2>/dev/null | tr -d ' \r\n' || true)"
+          if [ -z "$PREV_VER" ] || [ "$PREV_VER" = "$CUR_VER" ]; then
+            echo "::notice::上一版 ${PREV_TAG} 的 VERSION 为 ${PREV_VER:-未知}，与当前相同，跳过增量包"
+            exit 0
+          fi
+          echo "生成增量包：${PREV_TAG} (${PREV_VER}) → ${TAG} (${CUR_VER})"
+
+          # 取上一版全量包里的 dist 当基线，前端按文件差量打包。不取也行，
+          # 但两份 dist 加起来约 7.4MB，整包带上去「增量」就没意义了。
+          # 下载失败只降级为整包携带，绝不阻断发版（上一版可能没挂产物）。
+          PREV_ARGS=()
+          PREV_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${PREV_TAG}/cenkormes-${PREV_TAG}.tar.gz"
+          if curl -fsSL --retry 3 --connect-timeout 20 -o /tmp/prev-core.tar.gz "$PREV_URL"; then
+            rm -rf /tmp/prev-core && mkdir -p /tmp/prev-core
+            if tar xzf /tmp/prev-core.tar.gz -C /tmp/prev-core --strip-components=1 \
+               && [ -d /tmp/prev-core/frontend-admin-pro/dist ]; then
+              PREV_ARGS=(--prev-dist-root /tmp/prev-core)
+              echo "已取到 ${PREV_TAG} 的 dist 基线，前端按文件差量"
+            else
+              echo "::warning::${PREV_TAG} 全量包结构异常，前端改回整包携带"
+            fi
+          else
+            echo "::warning::下载 ${PREV_TAG} 全量包失败，前端改回整包携带（增量包会变大）"
+          fi
+
+          # 前端 dist 已在前面两步构建好，package-patch.sh 直接复用
+          bash scripts/package-patch.sh "$PREV_TAG" "$TAG" ${PREV_ARGS[@]+"${PREV_ARGS[@]}"}
+          ls -lh release/
+
+          # 统一挪到 RUNNER_TEMP，和核心包一起作为同一组附件上传
+          cp release/cenkormes-patch-*.tar.gz "$RUNNER_TEMP"/
+          cp release/cenkormes-patch-*.tar.gz.sha256 "$RUNNER_TEMP"/
+          ls -lh "$RUNNER_TEMP"/cenkormes-*.tar.gz*
 
       - name: 上传产物（供 attach job 使用）
         uses: actions/upload-artifact@v4
