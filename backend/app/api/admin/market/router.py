@@ -580,7 +580,15 @@ def list_market_apps(db: Session = Depends(get_db)):
     token = _get_instance_token(db)
     catalog = _fetch_catalog(db)
     purchases = _fetch_purchases(db)
-    licensed = {p.get("app_key"): p for p in purchases if p.get("app_key")}
+    # 只把「仍有效」的授权并入目录。hub 的 my-purchases 会带出 revoked/expired 的
+    # 历史授权（sync_entitlements 需要它做到期门控），但这类授权不可安装：若并入目录
+    # 会在市场页渲染成「未安装」卡片，点安装必然失败（已吊销 / 该产品轴无版本）。
+    licensed = {
+        p.get("app_key"): p
+        for p in purchases
+        if p.get("app_key")
+        and str(p.get("status") or "").lower() not in ("revoked", "suspended", "expired")
+    }
 
     items: list[dict] = []
     seen: set[str] = set()
@@ -617,9 +625,13 @@ def list_market_apps(db: Session = Depends(get_db)):
             "enabled": runtime.is_enabled(key) if info else False,
         })
 
-    # 已购但不在公开目录里的（例如定向发放）也补进来，保证能装
+    # 已购但不在公开目录里的（例如定向发放）也补进来，保证能装。
+    # 但若 hub 明确告知「本产品轴下没有可分发版本」（latest_version 为空）且本地也没装，
+    # 就不补——否则会渲染出点安装必 404 的幽灵卡片。已装应用由后面的本地已装分支兜底。
     for key, lic in licensed.items():
         if key in seen:
+            continue
+        if key not in runtime.installed and not (lic.get("latest_version") or "").strip():
             continue
         seen.add(key)
         info = runtime.installed.get(key)
@@ -730,6 +742,14 @@ def _download_package(db: Session, app_key: str, license_key: str) -> tuple[byte
         resp = client.get(url, params={"license_key": license_key})
     if resp.status_code == 403:
         raise HTTPException(status_code=403, detail="未授权或授权已失效，请先在门户购买/领取该扩展")
+    if resp.status_code == 404:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"该扩展在 {PRODUCT} 产品轴下暂无可安装版本；"
+                "平台可能只发布了其它产品的版本，请核对授权或联系平台"
+            ),
+        )
     if resp.status_code != 200:
         raise HTTPException(status_code=502, detail=f"hub 返回错误：{resp.status_code} {resp.text[:200]}")
     # 包体指纹校验：hub 随包下发**发布当时**算好的 SHA256。缺值即放行（老 hub 无此头，

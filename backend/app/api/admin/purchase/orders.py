@@ -39,6 +39,16 @@ def _trace(db: Session, po, action: str, operator_id: int, *, from_status: str |
     )
 
 
+def _order_total(po) -> float:
+    """采购单总金额 = Σ(明细数量 × 不含税单价)。
+
+    unit_price 为 Numeric(12,4)，与 qty 相乘得 Decimal；按项目财务模块惯例
+    转 float 返回。单价可能为空（未定价），按 0 计。
+    """
+    total = sum((it.qty * (it.unit_price or 0)) for it in (po.items or []))
+    return float(total or 0)
+
+
 def _out(po) -> dict:
     sup = getattr(po, "supplier", None)
     return {
@@ -54,6 +64,7 @@ def _out(po) -> dict:
         "created_by": po.created_by,
         "created_at": po.created_at,
         "updated_at": po.updated_at,
+        "total_amount": _order_total(po),
         "items": [
             {
                 "id": it.id,
@@ -94,8 +105,7 @@ def export_api(
     rows = []
     for po in items:
         sup = getattr(po, "supplier", None)
-        total_amount = sum((it.qty * (it.unit_price or 0)) for it in (po.items or []))
-        rows.append([po.code, sup.name if sup else "", po.status, float(total_amount), str(po.created_at) if po.created_at else ""])
+        rows.append([po.code, sup.name if sup else "", po.status, _order_total(po), str(po.created_at) if po.created_at else ""])
     return make_excel_response(
         headers=["采购单号", "供应商", "状态", "总金额", "创建时间"],
         rows=rows,
