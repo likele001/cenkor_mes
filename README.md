@@ -93,30 +93,147 @@ flowchart LR
 
 | 方式 | 依赖 |
 |------|------|
-| Docker 部署 | Docker 20+ / Compose v2 |
+| Docker 部署 | Docker 20+ / Compose v2；建议磁盘 ≥10GB、内存 ≥4GB |
 | 手动部署 | Python 3.10+ · Node.js 18+ · MySQL 5.7+/8.x，Redis（可选） |
 
 ### 方式一：Docker 一键启动（推荐，开箱即用）
+
+一条命令拉起 **5 个容器**：`backend`（FastAPI）+ `mysql:8.0` + `redis:7` + `web-admin` + `web-h5`。前端容器内置 Nginx，`/api` 自动反代到后端，不需要再单独配前端。
+
+#### 第 1 步：检查前置环境
+
+```bash
+docker --version                 # 需要 20+
+docker compose version           # 需要 Compose v2（命令是 docker compose，不是 docker-compose）
+docker info > /dev/null && echo "Docker 已启动"
+```
+
+Windows / macOS 请先安装并启动 **Docker Desktop**（Settings → Resources 建议分配 ≥4GB 内存）。Linux 需保证当前用户在 `docker` 组，或命令前加 `sudo`。
+
+检查默认端口是否被占用（被占用就走第 3 步改端口，不必停掉已有服务）：
+
+```bash
+# Linux / macOS
+ss -lntp | grep -E ':(8000|8080|8081)\b' || echo "8000/8080/8081 均空闲"
+# Windows PowerShell
+netstat -ano | findstr ":8000 :8080 :8081"
+```
+
+#### 第 2 步：获取代码
+
+```bash
+git clone https://github.com/likele001/cenkor_mes.git
+cd cenkor_mes
+```
+
+没有 git 时，在 GitHub 页面点 **Code → Download ZIP**，解压后进入目录即可。内网 / 无外网环境请用离线安装包，见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) 的 1.5 节。
+
+#### 第 3 步：生成 `.env`（首次安装建议执行）
+
+仓库根 `.env` 只放编排层变量：对外端口、访问地址、JWT 密钥。
+
+```bash
+cp .env.example .env
+# 生成并写入强随机密钥（≥32 位）；没有 python3 可用 openssl rand -base64 48
+python3 -c "import secrets;print('JWT_SECRET='+secrets.token_urlsafe(48))" >> .env
+```
+
+按需修改 `.env`：
+
+```ini
+APP_PORT=8000          # 后端 API 对外端口（容器内固定 8000）
+WEB_ADMIN_PORT=8080    # 管理后台对外端口
+WEB_H5_PORT=8081       # 员工 H5 对外端口
+PUBLIC_BASE_URL=http://localhost:8080   # 部署到域名后改成 https://mes.example.com
+JWT_SECRET=...         # 上面命令生成的随机串
+```
+
+> 不建 `.env` 也能启动：容器入口会自动生成**临时** JWT 密钥，但容器重启后密钥变化，所有用户需重新登录。正式环境务必配置固定密钥。
+
+#### 第 4 步：启动
 
 ```bash
 docker compose up -d --build
 ```
 
-- 首启自动建表并创建默认管理员 `admin / admin123`。
-- 未设置 `JWT_SECRET` 时自动生成临时随机密钥保证一键可起；**正式部署请在仓库根 `.env` 配置固定强密钥**（≥32 位）。
-- 访问地址（可在仓库根 `.env` 覆盖端口 `APP_PORT` / `WEB_ADMIN_PORT` / `WEB_H5_PORT`）：
+首次执行会拉取 MySQL / Redis / Python / Node 基础镜像并构建前后端，通常需要几分钟；想实时看构建日志可去掉 `-d`。镜像构建完成后再次启动会走缓存，很快。
 
-| 服务 | 地址 |
-|------|------|
-| 后端 API（含 `/docs`） | `http://localhost:8000` |
-| 管理后台 | `http://localhost:8080` |
-| 员工 H5 | `http://localhost:8081` |
+首启时后端会自动建表（`DB_AUTO_CREATE=true`）并创建默认管理员（`DB_AUTO_SEED=true`）。
 
-注入完整演示数据（可选、幂等，可重复执行）：
+#### 第 5 步：确认就绪后再访问
+
+```bash
+docker compose ps          # 5 个服务都应为 running，backend 显示 healthy
+docker compose logs -f backend   # 看到 Application startup complete 即启动完成，Ctrl+C 退出日志
+curl http://localhost:8000/api/health
+```
+
+健康检查应返回 `"status":"ok"`、`"db":"up"`：
+
+```json
+{"code":0,"msg":"ok","data":{"status":"ok","db":"up","build":"2.3.5","version":"2.3.5"}}
+```
+
+若返回 `"db":"down"` 或 503，说明 MySQL 还没就绪或连接失败，先看 `docker compose logs mysql`。
+
+#### 第 6 步：访问系统
+
+| 服务 | 地址 | 说明 |
+|------|------|------|
+| 管理后台 | `http://localhost:8080` | 日常操作入口 |
+| 员工 H5 | `http://localhost:8081` | 手机 / 平板扫码报工 |
+| 后端 API | `http://localhost:8000` | 交互文档 `http://localhost:8000/docs` |
+| 健康检查 | `http://localhost:8000/api/health` | 部署自检 / 监控探针 |
+
+默认管理员：`admin / admin123`，**首次登录后请立即修改密码**。
+
+#### 第 7 步：注入演示数据（可选）
 
 ```bash
 bash docker/scripts/init-demo.sh
 ```
+
+脚本幂等，可重复执行；执行后可用演示账号 `123456` 登录体验完整业务数据。Windows 下请在 Git Bash / WSL 中执行 `.sh` 脚本。
+
+#### 日常运维
+
+```bash
+docker compose ps                       # 查看状态
+docker compose logs -f backend          # 跟踪后端日志（web-admin / web-h5 / mysql 同理）
+docker compose restart backend          # 只重启后端
+docker compose stop                     # 停止，保留容器与数据
+docker compose down                     # 停止并删除容器，保留数据卷
+docker compose down -v                  # 连数据卷一起删除（会清空数据库与上传文件，谨慎）
+```
+
+数据持久化在 Docker 命名卷中：`mysql_data`（数据库）、`redis_data`（缓存）、`storage_data`（上传文件）。只要不执行 `down -v`，重建容器不会丢数据。
+
+升级到新版本：
+
+```bash
+git pull
+docker compose up -d --build
+```
+
+升级前建议先备份数据库：
+
+```bash
+docker compose exec -T mysql mysqldump -uroot -proot --default-character-set=utf8mb4 cenkormes > backup_$(date +%F).sql
+```
+
+#### 一键启动失败排查
+
+| 现象 | 原因与处理 |
+|------|-----------|
+| `port is already allocated` | 8000/8080/8081 被占用。在 `.env` 改 `APP_PORT` / `WEB_ADMIN_PORT` / `WEB_H5_PORT` 后重新 `docker compose up -d` |
+| 构建卡在 `npm install` / `pip install` | 网络问题。配置 npm / pip 镜像源，或换网络重试；内网请改用离线安装包 |
+| `mysql` 一直 `unhealthy` | 宿主机磁盘不足或 3306 数据卷异常。看 `docker compose logs mysql`，释放磁盘后 `docker compose restart mysql` |
+| `backend` 反复重启 | 多为数据库连接失败或密钥配置异常。看 `docker compose logs backend`；确认 `.env` 未写坏 `DB_URL`、`JWT_SECRET` 长度 ≥32 |
+| 8080 打开是 502 / 空白 | 后端尚未就绪。等 `docker compose ps` 中 backend 变为 healthy 后刷新 |
+| 登录提示账号或密码错误 | 用了旧数据卷或曾手工改过密码。全新安装可 `docker compose down -v` 后重来（会清空数据），否则用已有管理员账号 |
+| 8080 能开但接口 404 | 前端容器没起或反代异常。`docker compose ps` 确认 `web-admin` 在运行，`docker compose logs web-admin` 看 Nginx 报错 |
+
+更多细节（离线包、多架构构建、域名与 HTTPS、手动部署、systemd 托管、备份恢复）见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)。
 
 ### 方式二：手动启动
 

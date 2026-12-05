@@ -28,6 +28,8 @@
 
 ### 1.1 启动完整系统（后端 + MySQL 8 + Redis + 管理后台 + H5）
 
+> 第一次部署请先按 [README「方式一」](../README.md) 的 7 个步骤执行（前置检查 → 获取代码 → 生成 `.env` → 启动 → 就绪确认 → 访问 → 演示数据），含端口占用、构建失败等排错表；本节只列要点与进阶配置。
+
 ```bash
 # 在仓库根目录
 docker compose up -d --build
@@ -44,14 +46,14 @@ docker compose up -d --build
   ```
   （临时密钥重启容器后失效，会导致已登录用户需重新登录）
 
-验证：
+验证（`backend` 变为 healthy 后再访问，健康检查返回 `"status":"ok"`、`"db":"up"`）：
 
 ```bash
+docker compose ps                          # 5 个服务 running，backend healthy
+curl http://localhost:8000/api/health      # {"code":0,"msg":"ok","data":{"status":"ok","db":"up",...}}
 curl http://localhost:8000/docs            # Swagger 交互文档
 curl http://localhost:8080                 # 管理后台
 curl http://localhost:8081                 # 员工 H5
-curl http://localhost:8000/api/health      # 健康检查（视实际路由）
-docker compose ps
 ```
 
 ### 1.2 注入完整演示数据（可选，幂等可重复执行）
