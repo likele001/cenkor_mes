@@ -1,0 +1,18 @@
+# 小程序端（/lightmes-miniapp）暂缓 Dependabot 自动更新。
+#
+# 原因：@dcloudio/vite-plugin-uni 的 peer 依赖固定为 vite 5.2.8，而项目使用 vite 6.4.5，
+# npm 解析始终 ERESOLVE 失败，导致 Dependabot 的 npm 安全更新任务每天红叉且无法产出可用 PR。
+# 该目录依赖需与 @dcloudio/* 全家桶一起整体升级，等 DCloud 发布稳定版本后人工处理。
+#
+# 注意：仅含 dependency-name 的 ignore 规则会同时作用于安全更新
+# （Dependabot 将其展开为 >= 0），因此这里显式停掉该目录的全部自动更新请求。
+# 其他目录（backend / frontend-admin-pro / frontend-h5）的 Dependabot 安全更新不受影响。
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/lightmes-miniapp"
+    schedule:
+      interval: "monthly"
+    open-pull-requests-limit: 0
+    ignore:
+      - dependency-name: "*"
