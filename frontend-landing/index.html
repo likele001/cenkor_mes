@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>CenkorMES 独立版 — 单租户私有部署 MES，AGPL-3.0 开源</title>
-<meta name="description" content="CenkorMES 独立版：单租户私有部署的工厂 MES，AGPL-3.0 开源。薄核心 + 扩展宿主架构，44 个可插拔扩展，587 个 API，Docker 一条命令部署：排产、工单、派工、扫码报工、质检、自动算薪、全程追溯。" />
+<meta name="description" content="CenkorMES 独立版：单租户私有部署的工厂 MES，AGPL-3.0 开源。薄核心 + 扩展宿主架构，71 个可插拔扩展，683 个核心 API，Docker 一条命令部署：排产、工单、派工、扫码报工、质检、自动算薪、全程追溯。" />
 <meta name="keywords" content="CenkorMES,独立版,MES,制造执行系统,私有部署,开源,AGPL-3.0,扫码报工,计件工资,Docker,FastAPI,Vue3,工厂管理系统" />
 <meta name="author" content="Cenkor 辰科" />
 <link rel="canonical" href="https://standalone.mes.cenkor.cn/" />
@@ -58,7 +58,7 @@
             部署到我的服务器
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
           </a>
-          <a class="btn btn-ghost btn-lg" href="/extensions.html">看 44 个扩展</a>
+          <a class="btn btn-ghost btn-lg" href="/extensions.html">看 71 个扩展</a>
         </div>
         <ul class="hero-facts">
           <li>一条命令拉起全栈</li>
@@ -92,7 +92,7 @@
         </div>
         <div class="term-status">
           <span class="pulse"></span>
-          <span>v2.2.0 · 44 个扩展可挂载 · 587 个 API</span>
+          <span>v2.3.5 · 71 个扩展可挂载 · 683 个核心 API</span>
         </div>
       </div>
     </div>
@@ -103,9 +103,9 @@
   <div class="container">
     <div class="stats-grid">
       <div class="stat"><b>90<i> 页</i></b><span>PC 管理后台</span></div>
-      <div class="stat"><b>587<i> 个</i></b><span>后端 API 路由</span></div>
-      <div class="stat"><b>44<i> 个</i></b><span>可插拔扩展</span></div>
-      <div class="stat"><b>73<i> 个</i></b><span>数据模型模块</span></div>
+      <div class="stat"><b>683<i> 个</i></b><span>后端 API 路由</span></div>
+      <div class="stat"><b>71<i> 个</i></b><span>可插拔扩展</span></div>
+      <div class="stat"><b>78<i> 个</i></b><span>数据模型模块</span></div>
     </div>
   </div>
 </section>
@@ -172,6 +172,43 @@
         <div class="meta"><span class="badge">核心内置</span><span class="badge">点检走扩展</span></div>
       </div>
     </div>
+
+    <div class="sec-head" style="margin-top: 48px">
+      <h2 style="font-size: 22px">v2.3 系列新增 · 车间、仓储与财务</h2>
+      <p>多级 BOM、送货单打印、按发货对账、报工即见工资、完工自动入库，全部在核心内完成，不需要额外装扩展。</p>
+    </div>
+    <div class="grid-3">
+      <div class="card">
+        <div class="ic">🧬</div>
+        <h3>多级 BOM</h3>
+        <p>BOM 明细行勾选「半成品」，系统递归展开其型号 BOM（最多 10 层）。齐套、MRP、采购建议同步生效；保存时校验子 BOM 存在并拦截 A→B→A 循环依赖。</p>
+        <div class="meta"><span class="badge">多级 MRP</span><span class="badge">层级预览</span></div>
+      </div>
+      <div class="card">
+        <div class="ic">🖨️</div>
+        <h3>送货单打印</h3>
+        <p>发货单直接打印送货单或导出 PDF，内置 A4 模板含客户、物流、明细、签收栏；样式可在「打印模板」里改，客户改坏也不会影响系统运行。</p>
+        <div class="meta"><span class="badge">无需扩展</span><span class="badge">HTML + PDF</span></div>
+      </div>
+      <div class="card">
+        <div class="ic">🧮</div>
+        <h3>按发货对账</h3>
+        <p>对账单支持「按订单 / 按发货」两种来源。按发货取发货数量 × 订单明细单价（多行加权），自动排除已对账单据，跨客户与未发货直接拒绝。</p>
+        <div class="meta"><span class="badge">双口径</span><span class="badge">防重复对账</span></div>
+      </div>
+      <div class="card">
+        <div class="ic">💵</div>
+        <h3>报工即见工资</h3>
+        <p>提交报工立刻显示本单预估工资，批量报工与逐件报工都支持；计算口径与终审生成的工资条完全一致，未配工价时明确提示而不阻断提交。</p>
+        <div class="meta"><span class="badge">批量 + 逐件</span><span class="badge">与工资条同口径</span></div>
+      </div>
+      <div class="card">
+        <div class="ic">🏭</div>
+        <h3>完工自动入库</h3>
+        <p>末道工序终审通过后自动生成草稿入库单，优先落入标记为「成品仓」的仓库，重复触发不刷单；「待入库工单」列出历史已完工但从未入库的差额。</p>
+        <div class="meta"><span class="badge">幂等</span><span class="badge">按工单追溯</span></div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -220,7 +257,7 @@
       <div class="arch-layer core">
         <div class="arch-head">
           <span class="arch-tag">CORE · AGPL-3.0</span>
-          <h3>薄核心 · 587 个 API · 73 个模型模块</h3>
+          <h3>薄核心 · 683 个 API · 78 个模型模块</h3>
           <p>基础数据、订单、计划、工单、任务、报工、质检、追溯、工资、库存、采购、设备、审批流、CRM、消息中心、权限。这层代码开源，可改、可裁、可自建扩展。</p>
         </div>
         <div class="chips">
@@ -246,15 +283,16 @@
   <div class="container">
     <div class="sec-head">
       <span class="sec-tag">扩展生态</span>
-      <h2>44 个扩展，按需挂载</h2>
+      <h2>71 个扩展，按需挂载</h2>
       <p>核心没有的，这里基本都有。AI 分析、行业包、质量工具、财务、仓储、通道通知 —— 装哪个就长哪个，不装就不占资源和菜单。</p>
     </div>
 
     <div class="grid-4" style="margin-bottom: 34px">
-      <div class="card" style="padding: 18px 20px"><h3 style="font-size: 14px; margin-bottom: 4px">AI 智能</h3><p style="font-size: 13px">10 个 · 助手 / 知识库 / 排产 / 预警</p></div>
-      <div class="card" style="padding: 18px 20px"><h3 style="font-size: 14px; margin-bottom: 4px">生产制造</h3><p style="font-size: 13px">11 个 · 行业包 / 安灯 / 孪生 / 模具</p></div>
-      <div class="card" style="padding: 18px 20px"><h3 style="font-size: 14px; margin-bottom: 4px">质量与设备</h3><p style="font-size: 13px">6 个 · SPC / 一物一码 / 点检 / 能耗</p></div>
-      <div class="card" style="padding: 18px 20px"><h3 style="font-size: 14px; margin-bottom: 4px">财务仓储</h3><p style="font-size: 13px">6 个 · 总账 / 对账 / 盘点 / 周转</p></div>
+      <div class="card" style="padding: 18px 20px"><h3 style="font-size: 14px; margin-bottom: 4px">AI 智能</h3><p style="font-size: 13px">11 个 · 助手 / 知识库 / 排产 / 预警</p></div>
+      <div class="card" style="padding: 18px 20px"><h3 style="font-size: 14px; margin-bottom: 4px">生产制造</h3><p style="font-size: 13px">15 个 · 行业包 / 安灯 / 孪生 / 模具</p></div>
+      <div class="card" style="padding: 18px 20px"><h3 style="font-size: 14px; margin-bottom: 4px">质量与设备</h3><p style="font-size: 13px">15 个 · SPC / 防错 / 点检 / 能耗</p></div>
+      <div class="card" style="padding: 18px 20px"><h3 style="font-size: 14px; margin-bottom: 4px">财务仓储</h3><p style="font-size: 13px">13 个 · 总账 / 对账 / 盘点 / 周转</p></div>
+      <div class="card" style="padding: 18px 20px"><h3 style="font-size: 14px; margin-bottom: 4px">平台与业务</h3><p style="font-size: 13px">17 个 · 系统通道 / 销售 / 人事 / 运维</p></div>
     </div>
 
     <div class="grid-3">
@@ -316,7 +354,7 @@
 
     <div style="text-align: center; margin-top: 36px">
       <a class="btn btn-ghost" href="/extensions.html">
-        查看全部 44 个扩展
+        查看全部 71 个扩展
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
       </a>
     </div>
@@ -440,7 +478,7 @@
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 Cenkor 辰科 · CenkorMES 独立版 v2.2.0</span>
+      <span>© 2026 Cenkor 辰科 · CenkorMES 独立版 v2.3.5</span>
       <span>核心代码以 AGPL-3.0 发布</span>
     </div>
   </div>

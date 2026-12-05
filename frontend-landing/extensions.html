@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-<title>扩展清单 — CenkorMES 独立版 44 个可插拔扩展</title>
-<meta name="description" content="CenkorMES 独立版扩展全清单：AI 智能 10 个、生产制造 11 个、质量 3 个、设备 3 个、仓储 3 个、采购 2 个、销售 2 个、财务 3 个、业务协同 2 个、系统通道 4 个、效率工具 1 个。manifest v2 挂载，装即注册、卸即清理。" />
+<title>扩展清单 — CenkorMES 独立版 71 个可插拔扩展</title>
+<meta name="description" content="CenkorMES 独立版扩展全清单：AI 智能 11 个、生产制造 15 个、质量 7 个、设备 8 个、仓储 5 个、采购 5 个、销售 4 个、财务 3 个、业务协同 2 个、系统与通道 8 个、效率及其他 3 个。manifest v2 挂载，装即注册、卸即清理。" />
 <meta name="keywords" content="CenkorMES 扩展,MES 扩展,AI 助手,SPC,安灯,数字孪生,一物一码,行业包,ERP 总账" />
 <link rel="canonical" href="https://standalone.mes.cenkor.cn/extensions.html" />
-<meta property="og:title" content="扩展清单 — CenkorMES 独立版 44 个可插拔扩展" />
+<meta property="og:title" content="扩展清单 — CenkorMES 独立版 71 个可插拔扩展" />
 <meta property="og:description" content="AI 智能、生产制造、质量、设备、仓储、采购、销售、财务、系统通道，全部按需挂载。" />
 <meta name="theme-color" content="#070a0f" />
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" />
@@ -41,8 +41,9 @@
 <section class="page-hero">
   <div class="container">
     <div class="crumb"><a href="/">首页</a><span>/</span>扩展清单</div>
-    <h1>44 个扩展，装哪个长哪个</h1>
+    <h1>71 个扩展，装哪个长哪个</h1>
     <p>每个扩展都是独立包：自带 manifest、迁移、权限、菜单和前端插件。装上自动注册，卸掉自动清理，核心代码一行不动。AI 类扩展在未配置模型时会自动降级到规则层，不会因为没接模型就用不了。</p>
+    <p style="font-size: 14px; opacity: .75">下列为全部扩展；实际可安装范围以管理后台「扩展应用」与您的授权清单为准。</p>
   </div>
 </section>
 
@@ -52,24 +53,24 @@
     <div class="ext-toolbar">
       <input class="ext-search" id="extSearch" type="search" placeholder="搜索扩展名称、key 或用途，例如：排产 / SPC / 报工" autocomplete="off" />
       <div class="ext-filters" id="extFilters">
-        <button class="filter-btn on" data-cat="all">全部 44</button>
-        <button class="filter-btn" data-cat="ai">AI 智能 10</button>
-        <button class="filter-btn" data-cat="production">生产制造 11</button>
-        <button class="filter-btn" data-cat="quality">质量 3</button>
-        <button class="filter-btn" data-cat="equipment">设备 3</button>
-        <button class="filter-btn" data-cat="warehouse">仓储 3</button>
-        <button class="filter-btn" data-cat="purchase">采购 2</button>
-        <button class="filter-btn" data-cat="sales">销售 2</button>
-        <button class="filter-btn" data-cat="finance">财务 3</button>
-        <button class="filter-btn" data-cat="business">业务协同 2</button>
-        <button class="filter-btn" data-cat="system">系统通道 4</button>
-        <button class="filter-btn" data-cat="productivity">效率 1</button>
+        <button class="filter-btn on" data-cat="all">全部 71</button>
+                <button class="filter-btn" data-cat="ai">AI 智能 11</button>
+                <button class="filter-btn" data-cat="production">生产制造 15</button>
+                <button class="filter-btn" data-cat="quality">质量 7</button>
+                <button class="filter-btn" data-cat="equipment">设备 8</button>
+                <button class="filter-btn" data-cat="warehouse">仓储 5</button>
+                <button class="filter-btn" data-cat="purchase">采购 5</button>
+                <button class="filter-btn" data-cat="sales">销售 4</button>
+                <button class="filter-btn" data-cat="finance">财务 3</button>
+                <button class="filter-btn" data-cat="business">业务协同 2</button>
+                <button class="filter-btn" data-cat="system">系统与通道 8</button>
+                <button class="filter-btn" data-cat="productivity">效率及其他 3</button>
       </div>
     </div>
 
     <!-- AI -->
     <div class="ext-group" data-cat="ai">
-      <div class="ext-group-title"><h3>AI 智能</h3><span>10 个 · 全部支持无模型降级</span></div>
+      <div class="ext-group-title"><h3>AI 智能</h3><span>11 个 · 全部支持无模型降级</span></div>
       <div class="ext-grid">
         <div class="ext-item">
           <h4>AI 助手（对话 + 知识库）<code>ai_assistant</code></h4>
@@ -121,12 +122,17 @@
           <p>在核心经营指标之上提供自助分析：内置销售订单、订单明细、生产工单、回款流水四个白名单数据集，自选维度交叉分析。</p>
           <span class="ver">v1.0.1</span>
         </div>
+        <div class="ext-item">
+          <h4>AI 工艺草稿<code>ai_process_draft</code></h4>
+          <p>上传图纸（PDF 文字层/纯文本），规则抽取材料、尺寸、公差、表面处理与候选工序，生成工艺路线草稿；工艺员在扩展页审核改稿，确认后才写入 process_routes。可选接入 OpenAI 兼容网关，未配置时降级为规则抽取。</p>
+          <span class="ver">v0.1.0</span>
+        </div>
       </div>
     </div>
 
     <!-- 生产 -->
     <div class="ext-group" data-cat="production">
-      <div class="ext-group-title"><h3>生产制造</h3><span>11 个 · 行业包与车间工具</span></div>
+      <div class="ext-group-title"><h3>生产制造</h3><span>15 个 · 行业包与车间工具</span></div>
       <div class="ext-grid">
         <div class="ext-item">
           <h4>安灯呼叫实时看板<code>andon</code></h4>
@@ -183,12 +189,32 @@
           <p>出勤人天、在岗工时、加班时长、人均产出（件/工时），按部门与个人透视，看清人力利用率与忙闲分布。</p>
           <span class="ver">v1.0.1</span>
         </div>
+        <div class="ext-item">
+          <h4>APS 排产<code>aps</code></h4>
+          <p>有限产能排产：维护工序标准工时档案（一个工序可挂多台设备）、全厂日产能与设备日产能，按待产任务生成设备级并行的日排程（多设备选最早可开工、跨天拆分、工序先后约束、已确认排程占用自动扣除），支持确认冻结与按设备的负荷对比；核心工单/工艺/设备只读。</p>
+          <span class="ver">v1.2.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>安全环保管理<code>ehs</code></h4>
+          <p>EHS 安全环保管理：隐患排查登记与分级、整改措施派发/完成/验收闭环、事故上报与结案、安全培训计划与完成记录，附带安全看板（逾期隐患、重大隐患、月度事故与培训工时）。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>E-SOP 电子作业指导书<code>esop</code></h4>
+          <p>电子作业指导书（E-SOP）：图文/视频工序指导书、版本发布与修订、按产品/工序/设备/工单/客户绑定、H5 扫码查看与逐版签阅、合规看板（查看率/确认率）。付费扩展，装完即时生效。</p>
+          <span class="ver">v1.0.2</span>
+        </div>
+        <div class="ext-item">
+          <h4>OEE 设备综合效率<code>oee</code></h4>
+          <p>OEE 三因子（可用率/性能/良率）看板与停机分析：按小时/班次/天聚合，设备排名与趋势，停机原因字典与记录确认，目标值管理。产量取报工数据，工时取生产日历，缺遥测也能算。</p>
+          <span class="ver">v1.0.1</span>
+        </div>
       </div>
     </div>
 
     <!-- 质量 -->
     <div class="ext-group" data-cat="quality">
-      <div class="ext-group-title"><h3>质量</h3><span>3 个 · 追溯、控制、成本</span></div>
+      <div class="ext-group-title"><h3>质量</h3><span>7 个 · 追溯、控制、成本</span></div>
       <div class="ext-grid">
         <div class="ext-item">
           <h4>一物一码溯源采集<code>qcode</code></h4>
@@ -205,12 +231,32 @@
           <p>以 COQ 视角把不良数据换算成钱：报废与内部失败成本（报工不良量 × SKU 成本价，全链路回溯）、综合与工序不良率、缺陷帕累托。</p>
           <span class="ver">v1.0.1</span>
         </div>
+        <div class="ext-item">
+          <h4>客诉与8D<code>complaint</code></h4>
+          <p>客诉与 8D 管理：客诉登记（客户、订单、来源、类别、严重度、索赔金额、责任人与期限），自动生成 D1-D8 八步分析，逐步推进并自动结案；提供逾期看板、索赔统计与客户维度分析。客户与订单信息只读引用核心档案。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>量具校准管理<code>gauge</code></h4>
+          <p>量具校准管理：量具台账（编号/型号/精度/部门/校准周期/上次与下次校准）、校准记录（合格/不合格/限用、证书号、校准机构、费用）、到期与逾期看板、部门校准统计。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>物料防错与批次冻结<code>quality_poka</code></h4>
+          <p>物料防错（Poka-Yoke）：按产品/工序/物料配置校验规则（效期、供应商白名单、数量上限、BOM 匹配、库位区域），扫码校验留痕；不良品批次冻结/解冻与影响范围追踪。付费扩展，装完即时生效。</p>
+          <span class="ver">v1.0.1</span>
+        </div>
+        <div class="ext-item">
+          <h4>追溯图谱与质量召回<code>trace_graph</code></h4>
+          <p>以码为中心的上下游图谱与质量召回：一个 SN 拉出「成品码 → 批次 → SKU → 工单 → 订单 → 客户 → 发货单 → 关联单据 → 事件与操作员」的节点与边；按单品码/批次/物料批次/供应商批次一键算召回范围，命中对象落库成召回任务（RC+日期+序号）并可导出 CSV。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
       </div>
     </div>
 
     <!-- 设备 -->
     <div class="ext-group" data-cat="equipment">
-      <div class="ext-group-title"><h3>设备</h3><span>3 个 · 点检、可靠性、能耗</span></div>
+      <div class="ext-group-title"><h3>设备</h3><span>8 个 · 点检、可靠性、能耗</span></div>
       <div class="ext-grid">
         <div class="ext-item">
           <h4>设备点检<code>equipment_inspection</code></h4>
@@ -227,12 +273,37 @@
           <p>水电汽等表计录入与能耗看板，按车间/区域与能源类型统计用量与成本，日/月趋势、环比、Top 耗能表计。</p>
           <span class="ver">v1.0.1</span>
         </div>
+        <div class="ext-item">
+          <h4>设备物联<code>iot</code></h4>
+          <p>IoT 设备接入：网关/采集点位、遥测快照、阈值告警与在线状态；网关用独立设备令牌经 public 接口上报，设备台账只读核心表。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>IoT 设备连接<code>iot_connect</code></h4>
+          <p>设备连接管理：连接通道配置、TCP 连通性探测、心跳与超时判定、连接会话与事件日志。只管连接链路，不采集业务数据，与「设备物联」互补。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>设备维保<code>maintenance</code></h4>
+          <p>设备维保 TPM：保养计划与周期、到期自动生成工单、维修/点检工单流转、点检项与检查记录、停机时长与费用统计。设备台账只读引用。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>设备备件管理<code>spare_part</code></h4>
+          <p>设备备件管理：备件台账（编码/规格/品牌/库位/安全库存/单价/供应商）、入库出库退库与库存调整、关联设备与工单、库存预警与消耗统计。设备与工单信息只读引用核心档案。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>刀具管理<code>tooling</code></h4>
+          <p>刀具工装管理：刀具台账与状态（在库/领用/刃磨/报废）、按设备领用归还、刃磨维修与费用记录、寿命与成本统计。设备信息只读引用核心设备档案。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
       </div>
     </div>
 
     <!-- 仓储 -->
     <div class="ext-group" data-cat="warehouse">
-      <div class="ext-group-title"><h3>仓储</h3><span>3 个 · 盘点、预警、周转</span></div>
+      <div class="ext-group-title"><h3>仓储</h3><span>5 个 · 盘点、预警、周转</span></div>
       <div class="ext-grid">
         <div class="ext-item">
           <h4>库存盘点<code>stock_check</code></h4>
@@ -249,12 +320,22 @@
           <p>库存金额、周转比、呆滞料识别、ABC 价值分级与出入库趋势，按品类与仓库透视，帮工厂降占用清呆滞。</p>
           <span class="ver">v1.0.1</span>
         </div>
+        <div class="ext-item">
+          <h4>库间调拨<code>stock_transfer</code></h4>
+          <p>多仓工厂的仓间调拨：建单（源仓/目标仓 + 多行 SKU）→ 审核 → 执行，执行时扣源仓加目标仓、整单原子不出现半截调拨；库存变更全走核心 adjust_stock，留 stock_logs 流水与操作留痕。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>仓储库位调拨分析<code>warehouse_insight</code></h4>
+          <p>把核心的库区/库位/批次/调拨四张表按经营视角聚合：库位与库区利用率、调拨流向与时效、批次库龄与呆滞、效期风险。只读不建表、不写任何业务数据，卸载零残留。</p>
+          <span class="ver">v1.0.1</span>
+        </div>
       </div>
     </div>
 
     <!-- 采购 -->
     <div class="ext-group" data-cat="purchase">
-      <div class="ext-group-title"><h3>采购</h3><span>2 个 · 增强与供应商分析</span></div>
+      <div class="ext-group-title"><h3>采购</h3><span>5 个 · 增强与供应商分析</span></div>
       <div class="ext-grid">
         <div class="ext-item">
           <h4>采购增强（打印 / 来料批次）<code>purchase_plus</code></h4>
@@ -266,12 +347,27 @@
           <p>采购总览（采购额、收货完成率、退货率、供应商集中度 Top1）、供应商交付与采购额排名、物料价格区间与趋势。</p>
           <span class="ver">v1.0.1</span>
         </div>
+        <div class="ext-item">
+          <h4>委外核销与结算<code>subcontract_plus</code></h4>
+          <p>补齐委外由「发料—回货」到「核销入账」的最后一段：按 单价×实收 生成应付流水（category=ap，自动进财务利润与供应商应付），支持反核销冲销、逐行差异视图、发料/回货流水分页、核销看板与 CSV 导出。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>委外打印<code>subcontract_print</code></h4>
+          <p>补齐 SaaS 委外模块的打印两段（HTML 预览 + PDF）：一套可维护的 HTML 打印模板（占位符渲染、raw 片段白名单、默认模板一键重置），一台委外单的 A4 打印与 PDF 下载。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>供应商门户<code>supplier_portal</code></h4>
+          <p>供应商协同：为供应商开通门户账号，在线提交送货单（ASN）、查看/确认月度对账单；供应商档案只读引用核心 suppliers，供货明细只存扩展表。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
       </div>
     </div>
 
     <!-- 销售 -->
     <div class="ext-group" data-cat="sales">
-      <div class="ext-group-title"><h3>销售</h3><span>2 个 · CRM 与交付履约</span></div>
+      <div class="ext-group-title"><h3>销售</h3><span>4 个 · CRM 与交付履约</span></div>
       <div class="ext-grid">
         <div class="ext-item">
           <h4>CRM 套件<code>crm_suite</code></h4>
@@ -282,6 +378,16 @@
           <h4>订单交期履约分析<code>delivery_ontime</code></h4>
           <p>按客户与时间透视准点率 OTD、延期订单、平均延期天数、超期未交与生产周期，守住交期承诺、预警丢单风险。</p>
           <span class="ver">v1.0.1</span>
+        </div>
+        <div class="ext-item">
+          <h4>客户门户<code>customer_portal</code></h4>
+          <p>客户门户：给客户开通自助账号，令牌免登录查看订单进度与发货物流、在线确认/申诉对账单、提交客诉并跟踪处理。订单、发货、客户台账只读引用核心数据。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>询价报价（RFQ）<code>rfq</code></h4>
+          <p>客户询价 → 工厂多方报价 → 比价 → 客户确认的完整链路：询价单与明细、报价版本管理、多版本比价、定标与关闭。客户与型号只读引用核心台账。</p>
+          <span class="ver">v1.2.0</span>
         </div>
       </div>
     </div>
@@ -327,7 +433,7 @@
 
     <!-- 系统通道 -->
     <div class="ext-group" data-cat="system">
-      <div class="ext-group-title"><h3>系统与通道</h3><span>4 个 · 权限、通知、观测</span></div>
+      <div class="ext-group-title"><h3>系统与通道</h3><span>8 个 · 权限、通知、观测</span></div>
       <div class="ext-grid">
         <div class="ext-item">
           <h4>数据权限（ABAC）<code>abac</code></h4>
@@ -349,17 +455,47 @@
           <p>只读观测扩展事件总线：事件目录、最近分发记录、按事件与扩展聚合的成功率与耗时、当前订阅清单。不建表、不写数据。</p>
           <span class="ver">v1.0.0</span>
         </div>
+        <div class="ext-item">
+          <h4>ERP 对接桥<code>erp_bridge</code></h4>
+          <p>把 MES 单据推给外部 ERP（金蝶云星空 / 用友 U8 / 任意 JSON 接口），并把 ERP 数据拉回做核对。补齐 SaaS 开放平台里 erp-configs / sync / sync-logs / retry 这一段：配置管理（凭证密文入库、任何响应不回显）、按对象映射的推送与拉取、…</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>全局搜索<code>global_search</code></h4>
+          <p>跨模块聚合检索入口：一次输入同时搜销售订单、生产工单/任务、产品、物料、供应商、设备与采购订单，支持分组结果直达对应页面、搜索历史与个人快捷入口；核心表只读。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>开放平台<code>openapi</code></h4>
+          <p>对外集成网关：API Key（scope + 每分钟限流 + 日/月配额）、密钥轮换审计、调用审计日志、事件 Webhook 订阅与 HMAC 签名投递、失败投递单条/批量重投，并内置只读设备台账接口。</p>
+          <span class="ver">v1.1.0</span>
+        </div>
+        <div class="ext-item">
+          <h4>通用工作流<code>workflow</code></h4>
+          <p>轻量审批流引擎：可视化配置多级审批节点（指定审批人）、发起实例、待办审批/驳回/撤销，全程操作留痕并对外发流程事件；核心用户表只读。</p>
+          <span class="ver">v1.0.0</span>
+        </div>
       </div>
     </div>
 
     <!-- 效率 -->
     <div class="ext-group" data-cat="productivity">
-      <div class="ext-group-title"><h3>效率工具</h3><span>1 个 · 行业基础数据</span></div>
+      <div class="ext-group-title"><h3>效率及其他</h3><span>3 个 · 行业基础数据、项目经营与人事档案</span></div>
       <div class="ext-grid">
         <div class="ext-item">
           <h4>行业模板包<code>industry_templates</code></h4>
           <p>内置家具、五金、电子、注塑、汽配、服装六套行业基础数据模板：工序、缺陷码、检验模板、打印与报表模板，外加建议工艺顺序。</p>
           <span class="ver">v1.0.1</span>
+        </div>
+        <div class="ext-item">
+          <h4>项目经营<code>project</code></h4>
+          <p>项目全周期经营：立项（合同额/预算/客户/订单）→ 合同 → 里程碑 → 任务 → 风险 → 成员工时 → 预算 → 成本 → 回款 → 开票 → 验收 → 结项，自动算进度、超期、超预算、开票率、回款率与项目毛利。</p>
+          <span class="ver">v2.0.1</span>
+        </div>
+        <div class="ext-item">
+          <h4>员工培训档案<code>training</code></h4>
+          <p>员工培训档案：课程库（安全/技能/质量/合规，学时与证书有效期）、培训班次（讲师、地点、计划日期、容量与状态）、参训与考核记录（成绩、合格判定、证书编号与到期日）；提供培训看板、课程维度统计与证书到期预警。员工信息可只读引用核心用户档案。</p>
+          <span class="ver">v1.0.0</span>
         </div>
       </div>
     </div>
@@ -426,7 +562,7 @@
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 Cenkor 辰科 · CenkorMES 独立版 v2.2.0</span>
+      <span>© 2026 Cenkor 辰科 · CenkorMES 独立版 v2.3.5</span>
       <span>核心代码以 AGPL-3.0 发布</span>
     </div>
   </div>
