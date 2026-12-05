@@ -71,7 +71,7 @@ googleapis-common-protos==1.75.0
 grpcio==1.83.0
 gunicorn==26.0.0
 h11==0.16.0
-h2==4.4.0
+h2==4.4.1
 hf-xet==1.5.2
 holidays==0.101
 hpack==4.2.0
