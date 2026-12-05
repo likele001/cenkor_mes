@@ -178,6 +178,59 @@ npm run dev -- --port 5173   <span class="c"># http://localhost:5173</span></pre
 BACKEND_PORT=<span class="v">8500</span> <span class="k">./start.sh</span>     <span class="c"># 后端端口被占用时，前端自动跟随</span></pre>
     </div>
 
+    <div class="sec-head" id="deps" style="margin-bottom: 26px">
+      <h2 style="font-size: 1.45rem">生产环境：依赖升级与 venv 重建 <span class="badge" style="vertical-align: 3px">运维</span></h2>
+      <p>后端依赖不要直接 <code>pip install -U</code>。正确做法是新建 venv、验证后切换目录，旧环境留作回滚点。</p>
+    </div>
+
+    <div class="callout info" style="margin-bottom: 24px">
+      <span>ℹ️</span>
+      <span>完整原理、踩坑记录与脚本源码见知识库：<a href="https://docs.cenkor.cn/cenkormes/06-部署与运维/06-依赖升级与venv重建" target="_blank" rel="noopener">依赖升级与生产 venv 重建</a>。</span>
+    </div>
+
+    <div class="step-list" style="margin-bottom: 52px">
+      <div class="step">
+        <span class="num">1</span>
+        <div>
+          <h3>安装前检查（只读）</h3>
+          <p>确认 lock 已更新、Python 版本一致、磁盘够用，并检查 gcc / Python.h（本项目有 5 个包需要现场编译）。</p>
+          <div class="code">
+            <div class="code-bar"><span>bash</span></div>
+            <pre><span class="k">bash</span> scripts/deploy/deploy_venv.sh precheck</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="num">2</span>
+        <div>
+          <h3>备份并构建新环境（不影响现网）</h3>
+          <p>自动备份 <code>backend/data</code> 与 <code>.env</code>，创建 <code>venv.new</code> 并按 lock 安装。<code>ALLOW_SDIST=1</code> 允许 crcmod / uWSGI 等源码包编译。</p>
+          <div class="code">
+            <div class="code-bar"><span>bash</span></div>
+            <pre><span class="k">ALLOW_SDIST=1</span> bash scripts/deploy/deploy_venv.sh prepare
+<span class="k">bash</span> scripts/deploy/deploy_venv.sh smoke</pre>
+          </div>
+        </div>
+      </div>
+
+      <div class="step">
+        <span class="num">3</span>
+        <div>
+          <h3>切换并重启</h3>
+          <p>切换会自动修复 venv 入口脚本的 shebang（重命名 venv 后不改会报 “No such file or directory”）。之后重启 celery；web 交给宝塔守护拉起，不要手动 nohup 抢 8500 端口。</p>
+          <div class="code">
+            <div class="code-bar"><span>bash</span></div>
+            <pre><span class="k">bash</span> scripts/deploy/deploy_venv.sh switch <span class="s">--yes</span>
+<span class="k">systemctl</span> restart cenkormes-celery cenkormes-beat
+
+<span class="c"># 回滚：一条命令切回旧环境</span>
+<span class="k">bash</span> scripts/deploy/deploy_venv.sh rollback <span class="s">--yes</span></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <div class="sec-head" style="margin-bottom: 26px">
       <h2 style="font-size: 1.45rem">绑定域名与 HTTPS <span class="badge" style="vertical-align: 3px">Docker 部署 · 可选</span></h2>
       <p>容器内 nginx 已内置「静态托管 + /api 反代」，默认走 IP:端口。要对外用域名 + HTTPS，在宿主机加一层入口代理转发即可。</p>
@@ -336,7 +389,7 @@ BACKEND_PORT=<span class="v">8500</span> <span class="k">./start.sh</span>     <
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 Cenkor 辰科 · CenkorMES 独立版 v2.2.0</span>
+      <span>© 2026 Cenkor 辰科 · CenkorMES 独立版 v2.3.5</span>
       <span>核心代码以 AGPL-3.0 发布</span>
     </div>
   </div>
