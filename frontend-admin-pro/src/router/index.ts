@@ -57,6 +57,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'system/skills', name: 'system-skills', component: () => import('@/pages/system/SkillsPage.vue'), meta: { title: () => i18n.global.t('menu.skills'), permissions: ['skill.manage'] } },
       { path: 'system/dictionary', name: 'system-dictionary', component: () => import('@/pages/system/DictionaryPage.vue'), meta: { title: () => i18n.global.t('menu.dictionary'), permissions: ['dict.manage'] } },
       { path: 'system/attachments', name: 'system-attachments', component: () => import('@/pages/system/AttachmentsPage.vue'), meta: { title: () => i18n.global.t('menu.attachments'), permissions: ['attachment.view'] } },
+      { path: 'system/help', name: 'system-help', component: () => import('@/pages/system/HelpPage.vue'), meta: { title: () => i18n.global.t('menu.intelHelp') } },
       { path: 'system/operation-logs', name: 'system-operation-logs', component: () => import('@/pages/system/OperationLogsPage.vue'), meta: { title: () => i18n.global.t('menu.operationLogs'), permissions: ['operation_log.view'] } },
       { path: 'system/about', name: 'system-about', component: () => import('@/pages/system/SystemAboutPage.vue'), meta: { title: () => i18n.global.t('menu.systemAbout'), permissions: ['setting.manage'] } },
       { path: 'system/crm-adapter', name: 'system-crm-adapter', component: () => import('@/pages/system/CrmAdapterPage.vue'), meta: { title: () => i18n.global.t('menu.crmAdapter'), permissions: ['setting.manage', 'crm.admin'] } },

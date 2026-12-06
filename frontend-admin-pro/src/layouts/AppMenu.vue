@@ -119,6 +119,7 @@ import {
   ChatDotRound,
   Shop,
   MagicStick,
+  QuestionFilled,
 } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { extensionMenus, type ExtensionMenu } from '@/utils/extensionLoader'
@@ -373,6 +374,7 @@ const groups: Group[] = [
           { path: '/system/dictionary', i18nKey: 'menu.dictionary', permissions: ['dict.manage'], icon: CollectionTag },
           { path: '/system/cron-jobs', i18nKey: 'menu.cronJobs', permissions: ['setting.manage'], icon: Clock },
           { path: '/system/operation-logs', i18nKey: 'menu.operationLogs', permissions: ['operation_log.view'], icon: Notebook },
+          { path: '/system/help', i18nKey: 'menu.intelHelp', icon: QuestionFilled },
           { path: '/system/about', i18nKey: 'menu.systemAbout', permissions: ['setting.manage'], icon: InfoFilled },
         ],
       },

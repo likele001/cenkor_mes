@@ -61,6 +61,11 @@
           </div>
         </div>
         <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+          <el-tooltip :content="t('menu.intelHelp')" placement="bottom">
+            <el-button type="primary" link class="!px-2" :aria-label="t('menu.intelHelp')" @click="goHelp">
+              <el-icon :size="18"><QuestionFilled /></el-icon>
+            </el-button>
+          </el-tooltip>
           <el-tooltip :content="isDark ? t('common.lightMode') : t('common.darkMode')" placement="bottom">
             <el-button type="primary" link class="!px-2" :aria-label="t('layout.toggleTheme')" @click="toggleTheme">
               <el-icon :size="18"><Sunny v-if="isDark" /><Moon v-else /></el-icon>
@@ -132,6 +137,7 @@ import {
   Fold,
   Menu as MenuIcon,
   Moon,
+  QuestionFilled,
   Sunny,
 } from '@element-plus/icons-vue'
 import AdminBrand from '@/components/AdminBrand.vue'
@@ -203,6 +209,10 @@ function openAiAssistant() {
 
 function goProfile() {
   router.push('/account/profile')
+}
+
+function goHelp() {
+  router.push('/system/help')
 }
 
 function onLogout() {
