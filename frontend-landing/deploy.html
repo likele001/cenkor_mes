@@ -229,6 +229,24 @@ BACKEND_PORT=<span class="v">8500</span> <span class="k">./start.sh</span>     <
           </div>
         </div>
       </div>
+
+      <div class="step">
+        <span class="num">4</span>
+        <div>
+          <h3>验收与收尾</h3>
+          <p>确认新环境真的在跑，观察 24–48 小时无异常后再删回滚点。</p>
+          <div class="code">
+            <div class="code-bar"><span>bash</span></div>
+            <pre><span class="k">curl</span> -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8500/docs   <span class="c"># 200</span>
+<span class="k">systemctl</span> is-active cenkormes-celery cenkormes-beat            <span class="c"># active</span>
+<span class="k">/www/server/pyporject_evn/cenkormes/bin/pip</span> check             <span class="c"># No broken requirements</span>
+
+<span class="c"># 观察期结束后再删旧环境</span>
+<span class="k">rm</span> -rf /www/server/pyporject_evn/cenkormes.old</pre>
+          </div>
+          <p style="margin-top: 12px; color: var(--text-3); font-size: 13.5px">业务侧至少走一遍：登录、排产计算、AI 知识库检索、一条异步任务。</p>
+        </div>
+      </div>
     </div>
 
     <div class="sec-head" style="margin-bottom: 26px">
