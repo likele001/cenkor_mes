@@ -198,6 +198,9 @@ export default {
     }
   },
   "common": {
+    "menuSearch": "Search menu",
+    "menuSearchPlaceholder": "Search features, e.g. planning, stock, payroll...",
+    "noMenuMatch": "No matching menu",
     "export": "Export",
     "reset": "Reset",
     "search": "Search",

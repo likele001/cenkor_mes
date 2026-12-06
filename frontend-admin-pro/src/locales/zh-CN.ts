@@ -198,6 +198,9 @@ export default {
     },
   },
   common: {
+    menuSearch: '搜索功能',
+    menuSearchPlaceholder: '搜索功能菜单，例如：排产、库存、工资…',
+    noMenuMatch: '没有匹配的菜单',
     export: '导出',
     reset: '重置',
     search: '查询',

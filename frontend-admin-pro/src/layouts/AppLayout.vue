@@ -61,6 +61,23 @@
           </div>
         </div>
         <div class="flex items-center gap-1 sm:gap-2 shrink-0">
+          <el-tooltip :content="`${t('common.menuSearch')} (Ctrl+K)`" placement="bottom">
+            <button
+              type="button"
+              class="hidden md:flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[var(--el-text-color-secondary)] hover:bg-[var(--el-fill-color-light)] transition-colors"
+              :aria-label="t('common.menuSearch')"
+              @click="openMenuSearch"
+            >
+              <el-icon :size="16"><Search /></el-icon>
+              <span class="text-xs">{{ t('common.menuSearch') }}</span>
+              <kbd class="rounded border border-[var(--el-border-color)] px-1 text-[10px] leading-4">Ctrl K</kbd>
+            </button>
+          </el-tooltip>
+          <el-tooltip :content="t('common.menuSearch')" placement="bottom">
+            <el-button type="primary" link class="!px-2 md:!hidden" :aria-label="t('common.menuSearch')" @click="openMenuSearch">
+              <el-icon :size="18"><Search /></el-icon>
+            </el-button>
+          </el-tooltip>
           <el-tooltip :content="t('menu.intelHelp')" placement="bottom">
             <el-button type="primary" link class="!px-2" :aria-label="t('menu.intelHelp')" @click="goHelp">
               <el-icon :size="18"><QuestionFilled /></el-icon>
@@ -106,6 +123,8 @@
       </div>
     </el-drawer>
 
+    <MenuSearchPalette />
+
     <!-- AI 助手悬浮按钮（ai_assistant 扩展已加载时显示） -->
     <div
       v-if="aiAssistantLoaded"
@@ -138,13 +157,16 @@ import {
   Menu as MenuIcon,
   Moon,
   QuestionFilled,
+  Search,
   Sunny,
 } from '@element-plus/icons-vue'
 import AdminBrand from '@/components/AdminBrand.vue'
+import MenuSearchPalette from '@/components/MenuSearchPalette.vue'
 import { useAdminTheme } from '@/composables/useAdminTheme'
 import { useSidebarCollapse } from '@/composables/useSidebarCollapse'
 import { useAuthStore } from '@/stores/auth'
 import AppMenu from '@/layouts/AppMenu.vue'
+import { useMenuSearchStore } from '@/stores/menuSearch'
 import { isExtensionLoaded, getExtensionRoute } from '@/utils/extensionLoader'
 
 const NARROW_QUERY = '(max-width: 1023px)'
@@ -156,6 +178,7 @@ const router = useRouter()
 const auth = useAuthStore()
 const { toggleTheme, isDark } = useAdminTheme()
 const { collapsed, toggleCollapse } = useSidebarCollapse()
+const menuSearch = useMenuSearchStore()
 
 const isNarrow = ref(false)
 const drawerOpen = ref(false)
@@ -213,6 +236,10 @@ function goProfile() {
 
 function goHelp() {
   router.push('/system/help')
+}
+
+function openMenuSearch() {
+  menuSearch.openPalette()
 }
 
 function onLogout() {

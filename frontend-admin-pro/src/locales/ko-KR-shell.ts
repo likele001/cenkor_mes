@@ -169,6 +169,9 @@ export default {
     },
   },
   common: {
+    "menuSearch": "메뉴 검색",
+    "menuSearchPlaceholder": "기능 메뉴 검색 (예: 생산 계획, 재고, 급여)...",
+    "noMenuMatch": "일치하는 메뉴가 없습니다",
     home: '워크벤치',
     language: '언어',
     zhCN: '中文',

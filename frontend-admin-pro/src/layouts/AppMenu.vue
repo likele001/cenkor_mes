@@ -67,7 +67,7 @@
 
 <script setup lang="ts">
 import type { Component } from 'vue'
-import { computed } from 'vue'
+import { computed, watchEffect } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -123,6 +123,7 @@ import {
 } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { extensionMenus, type ExtensionMenu } from '@/utils/extensionLoader'
+import { useMenuSearchStore, type MenuSearchItem } from '@/stores/menuSearch'
 
 const { t } = useI18n()
 
@@ -457,4 +458,29 @@ const visibleGroups = computed(() =>
     })
     .filter((g) => g.sections.length > 0)
 )
+
+// 把当前用户可见的菜单汇总到全局搜索（权限 / i18n / 扩展菜单变化时自动刷新）
+const menuSearch = useMenuSearchStore()
+watchEffect(() => {
+  const next: MenuSearchItem[] = [
+    { path: '/home', title: t('menu.home'), group: t('menu.home'), icon: House },
+  ]
+  if (hasMarketPermission.value) {
+    next.push({ path: '/market', title: t('menu.market'), group: t('menu.market'), icon: Shop })
+  }
+  for (const g of visibleGroups.value) {
+    const groupTitle = t(g.i18nKey)
+    for (const sec of g.sections) {
+      const sectionTitle = g.sections.length > 1 ? t(sec.i18nKey) : undefined
+      for (const it of sec.items) {
+        next.push({ path: it.path, title: t(it.i18nKey), group: groupTitle, section: sectionTitle, icon: it.icon })
+      }
+    }
+  }
+  for (const it of extMenuItems.value) {
+    next.push({ path: it.path, title: extMenuLabel(it), group: t('menu.extensions'), icon: iconOf(it.icon) })
+  }
+  next.push({ path: '/account/profile', title: t('menu.profile'), group: t('menu.profile'), icon: User })
+  menuSearch.setItems(next)
+})
 </script>

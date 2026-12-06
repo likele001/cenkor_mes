@@ -2437,6 +2437,9 @@ export default {
     }
   },
   "common": {
+    "menuSearch": "메뉴 검색",
+    "menuSearchPlaceholder": "기능 메뉴 검색 (예: 생산 계획, 재고, 급여)...",
+    "noMenuMatch": "일치하는 메뉴가 없습니다",
     "back": "뒤로",
     "confirm": "확인",
     "export": "내보내기",
