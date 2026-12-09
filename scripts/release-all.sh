@@ -159,6 +159,21 @@ if [[ "$DRY_RUN" -eq 0 ]]; then
     echo "  一句话写不清就用: bash scripts/release-all.sh --note-file NOTES.md" >&2
     exit 1
   fi
+
+  # 扩展前端规范：plugin.js 是运行期直读磁盘的，不走 build，所以构建期完全拦不到。
+  # 语法错、手写 table、缺分页、成功码误判（code!==0 把 200 当错）这类问题
+  # 会在用户刷新页面时才炸。历史债已冻结在 baseline，只有新增违规才算失败。
+  echo "==> 扩展前端规范校验"
+  if command -v node >/dev/null 2>&1; then
+    if ! ( cd "$ROOT/frontend-admin-pro" && node scripts/lint-extensions.mjs ); then
+      echo "✗ 扩展前端有新增违规，已中止（未打 tag、未推送）" >&2
+      echo "  逐条查看：cd frontend-admin-pro && node scripts/lint-extensions.mjs --all" >&2
+      echo "  修完重跑；确属误报用 // lint-ext:allow <规则名> 放行" >&2
+      exit 1
+    fi
+  else
+    echo "  SKIP 未找到 node，跳过扩展前端校验"
+  fi
 fi
 
 # ---- 打附注 tag（GitHub 上由 tag 触发 Actions 自动生成 Release）----

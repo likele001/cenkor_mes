@@ -7,6 +7,7 @@
 #   bash deploy_venv.sh smoke       # 用 venv.new 做导入冒烟（不连生产库）
 #   bash deploy_venv.sh switch      # 切换目录（默认只打印计划，加 --yes 才执行）
 #   bash deploy_venv.sh rollback    # 回滚到 venv.old（默认只打印，加 --yes 才执行）
+#   bash deploy_venv.sh postcheck   # 重启服务后跑部署自检（含扩展前端规范 lint）
 #
 # 可覆盖的环境变量：
 #   APP_ROOT=/www/wwwroot/cenkormes  VENV=$APP_ROOT/venv  PY_BIN=python3
@@ -252,8 +253,20 @@ stage_rollback() {
   log "已回滚到旧 venv，请重启服务"
 }
 
+# ---------- postcheck：部署后自检 ----------
+# 这里不重启服务（重启由宝塔面板完成），只做验证：服务健康、迁移版本、
+# 存储、celery、关键配置，以及扩展前端规范 lint（语法/声明式表格/分页/成功码）。
+# 任一 FAIL 退出码 1，可直接当发版流水线的最后一道闸。
+stage_postcheck() {
+  local checker="$APP_ROOT/scripts/post-deploy-check.sh"
+  [ -f "$checker" ] || die "缺少 $checker"
+  log "部署后自检"
+  bash "$checker"
+}
+
 case "${1:-}" in
   precheck) stage_precheck ;;
+  postcheck) stage_postcheck ;;
   prepare)  stage_prepare ;;
   smoke)    stage_smoke ;;
   switch)   shift; stage_switch "$@" ;;
@@ -266,6 +279,7 @@ case "${1:-}" in
   smoke      导入冒烟（不连生产库）
   switch     切换 venv（需 --yes）
   rollback   回滚（需 --yes）
+  postcheck  部署后自检（含扩展前端规范 lint），建议重启服务后执行
 EOF
     exit 1 ;;
 esac

@@ -11,6 +11,7 @@
 # 可跳过项（容器里没有 systemctl 时会自动 SKIP，无需手工指定）：
 #   SKIP_CELERY=1   跳过 celery / beat 活性检查
 #   SKIP_ALEMBIC=1  跳过数据库迁移版本检查
+#   SKIP_EXT_LINT=1 跳过扩展前端规范检查（无 node 的环境自动 SKIP）
 #
 # 退出码：0 全部通过（含 SKIP）；1 存在 FAIL。
 set -uo pipefail
@@ -85,7 +86,7 @@ echo "   健康端点：${health_url}"
 echo
 
 # ── 1. 健康端点 + 版本一致性 ────────────────────────────────────────────
-echo "[1/5] 服务健康与版本"
+echo "[1/6] 服务健康与版本"
 body="$(curl -fsS --max-time 5 "${health_url}" 2>/dev/null)"
 
 if [ -z "${body}" ]; then
@@ -116,7 +117,7 @@ else
 fi
 
 # ── 2. 数据库迁移版本 ──────────────────────────────────────────────────
-echo "[2/5] 数据库迁移版本"
+echo "[2/6] 数据库迁移版本"
 if [ "${SKIP_ALEMBIC:-0}" = "1" ]; then
     skip "按 SKIP_ALEMBIC=1 跳过"
 elif [ ! -d "${BACKEND}/alembic" ]; then
@@ -143,7 +144,7 @@ else
 fi
 
 # ── 3. 存储可写 ────────────────────────────────────────────────────────
-echo "[3/5] 存储可写性"
+echo "[3/6] 存储可写性"
 storage_dir="${BACKEND}/data/storage"
 if [ ! -d "${storage_dir}" ]; then
     mkdir -p "${storage_dir}" 2>/dev/null
@@ -158,7 +159,7 @@ else
 fi
 
 # ── 4. Celery / Beat ──────────────────────────────────────────────────
-echo "[4/5] 异步任务进程"
+echo "[4/6] 异步任务进程"
 if [ "${SKIP_CELERY:-0}" = "1" ]; then
     skip "按 SKIP_CELERY=1 跳过"
 elif ! command -v systemctl >/dev/null 2>&1; then
@@ -180,7 +181,7 @@ else
 fi
 
 # ── 5. 关键配置 ────────────────────────────────────────────────────────
-echo "[5/5] 关键配置"
+echo "[5/6] 关键配置"
 if [ ! -f "${ENV_FILE}" ]; then
     fail "缺少 backend/.env——服务会退回默认配置（含默认密钥，生产会被拒绝启动）"
 else
@@ -220,6 +221,31 @@ else
         warn "APP_ENV=${app_env}（非 prod）——若不是本机开发环境，建议改为 prod"
     else
         fail "backend/.env 未设置 APP_ENV（默认按 dev 处理）"
+    fi
+fi
+
+# ── 6. 扩展前端规范 ────────────────────────────────────────────────────
+# 72 个扩展的 plugin.js 是运行期从后端拉的，不在前端构建图里，发版流程天然
+# 覆盖不到。这里补一道：语法必须过（语法错会让整个扩展页面白屏），且不许新增
+# 成功码判错、rowActions 缺表头、视觉基元字面量这类已知故障模式。
+# 历史债走基线豁免，只拦新写的，所以这个检查从第一天起就是绿的。
+echo "[6/6] 扩展前端规范"
+LINT_JS="${ROOT}/frontend-admin-pro/scripts/lint-extensions.mjs"
+if [ ! -f "${LINT_JS}" ]; then
+    skip "未包含 frontend-admin-pro/scripts/lint-extensions.mjs（仅后端或仅 dist 的部署），跳扩展前端 lint"
+elif [ "${SKIP_EXT_LINT:-0}" = "1" ]; then
+    skip "SKIP_EXT_LINT=1，按要求跳过扩展前端 lint"
+elif ! command -v node >/dev/null 2>&1; then
+    skip "本机没有 node，跳过扩展前端 lint"
+else
+    lint_out="$( cd "${ROOT}/frontend-admin-pro" && node scripts/lint-extensions.mjs 2>&1 )"
+    lint_code=$?
+    if [ "${lint_code}" -eq 0 ]; then
+        pass "扩展前端 lint 通过（$( printf '%s\n' "${lint_out}" | grep -E '历史债 [0-9]+ 项已豁免' | head -1 | sed 's/^ *//' )）"
+    else
+        fail "扩展前端 lint 有新增违规——$( printf '%s\n' "${lint_out}" | grep -E '^未通过' | head -1 | sed 's/^/ /' )"
+        printf '%s\n' "${lint_out}" | grep -E 'plugin\.js:[0-9]+' | head -5 | sed 's/^/        /'
+        printf '        修法见 docs 或 frontend-admin-pro/scripts/lint-extensions.mjs 顶部注释\n'
     fi
 fi
 
