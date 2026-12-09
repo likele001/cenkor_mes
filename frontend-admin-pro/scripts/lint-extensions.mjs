@@ -109,8 +109,16 @@ const FILE_RULES = [
 function listPlugins() {
   const out = []
   if (!existsSync(EXT_DIR)) {
-    console.error(`扩展目录不存在：${EXT_DIR}`)
-    process.exit(2)
+    if (CUSTOM_DIR) {
+      // --dir 是脚手架自检/临时目录扫描，指错了就该报错，不能静默放过
+      console.error(`扩展目录不存在：${EXT_DIR}`)
+      process.exit(2)
+    }
+    // 默认路径不存在 = 这套部署没装扩展（纯后端部署 / dist-only 部署 /
+    // 全新安装未装任何扩展）。这是正常状态，不是失败——否则客户机跑
+    // post-deploy-check 会被误判 FAIL。
+    console.log('扩展目录不存在，没有可检查的扩展（跳过）')
+    process.exit(0)
   }
   // --dir 直接指向单个扩展目录（含 frontend/plugin.js）时，就只扫这一个
   const single = path.join(EXT_DIR, 'frontend', 'plugin.js')

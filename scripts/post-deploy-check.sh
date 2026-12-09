@@ -231,12 +231,17 @@ fi
 # 历史债走基线豁免，只拦新写的，所以这个检查从第一天起就是绿的。
 echo "[6/6] 扩展前端规范"
 LINT_JS="${ROOT}/frontend-admin-pro/scripts/lint-extensions.mjs"
+EXT_DIR="${ROOT}/backend/extensions"
 if [ ! -f "${LINT_JS}" ]; then
     skip "未包含 frontend-admin-pro/scripts/lint-extensions.mjs（仅后端或仅 dist 的部署），跳扩展前端 lint"
 elif [ "${SKIP_EXT_LINT:-0}" = "1" ]; then
     skip "SKIP_EXT_LINT=1，按要求跳过扩展前端 lint"
 elif ! command -v node >/dev/null 2>&1; then
     skip "本机没有 node，跳过扩展前端 lint"
+elif [ ! -d "${EXT_DIR}" ] || [ -z "$( ls -A "${EXT_DIR}" 2>/dev/null )" ]; then
+    # backend/extensions 在 .gitignore 里，全量包/增量包都不带它。
+    # 全新安装还没装扩展时目录为空，这是正常状态而非失败。
+    skip "backend/extensions 为空（尚未安装扩展），跳扩展前端 lint"
 else
     lint_out="$( cd "${ROOT}/frontend-admin-pro" && node scripts/lint-extensions.mjs 2>&1 )"
     lint_code=$?
