@@ -239,9 +239,11 @@ function installBridge() {
 async function fetchPluginCode(key: string): Promise<string | null> {
   try {
     const token = getToken()
-    const resp = await fetch(`${API_BASE}/admin/extensions/${encodeURIComponent(key)}/plugin.js`, {
-      headers: token ? { Authorization: `Bearer ${token}` } : {},
-    })
+    // 插件脚本不带缓存：扩展热修后必须立刻生效，不能等浏览器启发式过期
+    const resp = await fetch(
+      `${API_BASE}/admin/extensions/${encodeURIComponent(key)}/plugin.js?v=${Date.now()}`,
+      { headers: token ? { Authorization: `Bearer ${token}` } : {}, cache: 'no-store' },
+    )
     if (!resp.ok) {
       console.warn(`[extensions] 插件获取失败(${resp.status}): ${key}`)
       return null

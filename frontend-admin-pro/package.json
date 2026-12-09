@@ -11,7 +11,9 @@
     "check:i18n": "node ../scripts/check-i18n.mjs",
     "check:ext-routes": "node scripts/check-extension-routes.mjs",
     "lint": "eslint . --ext .ts,.vue",
-    "lint:fix": "eslint . --ext .ts,.vue --fix"
+    "lint:fix": "eslint . --ext .ts,.vue --fix",
+    "lint:ext": "node scripts/lint-extensions.mjs",
+    "lint:ext:all": "node scripts/lint-extensions.mjs --all"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

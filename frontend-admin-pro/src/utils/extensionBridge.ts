@@ -20,6 +20,7 @@
  */
 import * as Vue from 'vue'
 import axios from 'axios'
+import { createCenkorUI } from '@/utils/cenkorUI'
 import {
   ElAlert, ElButton, ElDatePicker, ElDescriptions, ElDescriptionsItem,
   ElDialog, ElDrawer, ElForm, ElFormItem, ElInput, ElInputNumber, ElMessage,
@@ -211,8 +212,15 @@ function resolveExtTag(type: unknown) {
 }
 
 /** 替插件兜住「字符串当组件」的写法：字符串标签按 EXT_TAGS 解析，其余原样交给 Vue.h */
-const extH = ((type: any, props?: any, children?: any) =>
-  Vue.h(resolveExtTag(type) as Vue.Component, props, children)) as typeof Vue.h
+const extH = (function (type: any, propsOrChildren?: any, children?: any) {
+  // 必须保真参数个数：插件大量使用两参写法 h('div', [children])，
+  // 若一律补成三参，Vue 会把 children 数组当成 props，渲染出一个空 div。
+  const t = resolveExtTag(type) as Vue.Component
+  const n = arguments.length
+  if (n <= 1) return Vue.h(t)
+  if (n === 2) return Vue.h(t, propsOrChildren)
+  return Vue.h(t, propsOrChildren, children)
+}) as typeof Vue.h
 
 /** 插件通过 window.Vue 取 h/ref/... 与 Element Plus 组件 */
 const sharedVue = {
@@ -224,6 +232,18 @@ const sharedVue = {
   ElTabPane, ElTable, ElTableColumn, ElTabs, ElTag,
 }
 
+/**
+ * CenkorUI 的请求适配层：解包成业务数据（biz），让 useCrudPage 的 pick
+ * 能直接拿到 { items: [...] } / [...]，而不是 { data: {...}, code, msg }。
+ */
+const cenkorRequest = async (url: string, opt: ExtRequestOptions = {}) => {
+  const r = await extRequest(url, opt)
+  return (r as any).data
+}
+
+/** 页面级基座：列表一条龙、声明式表格、表单、样式常量（详见 utils/cenkorUI.ts） */
+const cenkorUI = createCenkorUI({ request: cenkorRequest, toast: extToast })
+
 /** 在 app.mount 之前调用；插件注入发生在登录后的 ensureExtensionsLoaded() */
 export function installExtensionBridge(): void {
   Object.assign(window, {
@@ -233,5 +253,7 @@ export function installExtensionBridge(): void {
     __extToast: extToast,
     ElMessage,
     axios,
+    // 页面级基座：扩展可选使用，旧写法（window.Vue.ElTable / 手写 style）全部保留
+    CenkorUI: cenkorUI,
   })
 }
