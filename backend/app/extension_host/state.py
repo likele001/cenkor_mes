@@ -19,6 +19,20 @@ from typing import Any
 logger = logging.getLogger("uvicorn.error")
 
 
+def local_allow_keys() -> frozenset[str]:
+    """自研扩展白名单：``EXTENSIONS_LOCAL_ALLOW``（逗号分隔 key）。
+
+    这类扩展由本机团队自行开发，不进应用中心的授权快照。若按商业门控判定，它们会被
+    判成 ``none`` 停用，表现为三条静默失败：迁移不执行 → 表不存在 → 接口 403、
+    权限点不注入、菜单不出现。白名单里的 key 一律按 ``local`` 放行。
+    默认空字符串，商业部署行为不变。
+    """
+    from app.core.config import settings
+
+    raw = str(getattr(settings, "EXTENSIONS_LOCAL_ALLOW", "") or "")
+    return frozenset(x.strip() for x in raw.split(",") if x.strip())
+
+
 class StateStore:
     """``.state`` 目录下的 JSON 文件读写（原子写 + 线程安全）。"""
 
@@ -72,7 +86,12 @@ class ExtensionRuntime:
         一律返回 ``local``（装了即启用），以免 hub 不可达时误停用正在运行的扩展。
         仅在绑定且最近一次同步成功后（``entitlement_enforced``）才按快照判定：
         命中 active 放行；expired/revoked 或未命中则停用。
+
+        例外：``EXTENSIONS_LOCAL_ALLOW`` 里的 key 是自研扩展，不走商业授权快照，
+        始终按 ``local`` 放行（否则自研扩展永远装不上）。
         """
+        if key in local_allow_keys():
+            return "local"
         if not self.entitlement_enforced:
             return "local"
         ent = self.entitlements.get(key)
