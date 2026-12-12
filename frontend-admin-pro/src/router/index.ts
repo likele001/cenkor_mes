@@ -9,6 +9,16 @@ import { ensureExtensionsLoaded, hasExtensionRoute } from '@/utils/extensionLoad
 
 const routes: RouteRecordRaw[] = [
   { path: '/login', name: 'login', component: () => import('@/pages/LoginPage.vue'), meta: { public: true, title: () => i18n.global.t('menu.login') } },
+  // 车间大屏：独立顶层路由（不套 AppLayout），public 免登录。
+  // 为什么必须提出来：原来它在 AppLayout children 里且 meta 没有 public，
+  // 守卫第一道就把它踢到 /login，装到车间电视上开机只能看到登录页。
+  // 页面本身不含敏感数据，数据接口仍需 board 令牌，所以公开路由是安全的。
+  {
+    path: '/dashboard/screen',
+    name: 'dashboard-screen',
+    component: () => import('@/pages/dashboard/DashboardScreenPage.vue'),
+    meta: { public: true, title: () => i18n.global.t('menu.screen'), permissions: ['dashboard.view'] },
+  },
   {
     path: '/',
     name: 'app-layout',
@@ -28,12 +38,6 @@ const routes: RouteRecordRaw[] = [
         name: 'dashboard-kanban-order',
         component: () => import('@/pages/dashboard/KanbanOrderDetailPage.vue'),
         meta: { title: () => i18n.global.t('menu.orderProgress'), permissions: ['dashboard.view'] },
-      },
-      {
-        path: 'dashboard/screen',
-        name: 'dashboard-screen',
-        component: () => import('@/pages/dashboard/DashboardScreenPage.vue'),
-        meta: { title: () => i18n.global.t('menu.screen'), permissions: ['dashboard.view'] },
       },
       {
         path: 'dashboard/exec',
