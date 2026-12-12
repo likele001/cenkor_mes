@@ -1,6 +1,6 @@
 // Copyright (C) 2026 CenkorMES Project
 // SPDX-License-Identifier: AGPL-3.0
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
+import { createRouter, createWebHashHistory, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { ElMessage } from 'element-plus'
 import { i18n } from '@/locales'
@@ -255,7 +255,16 @@ const routes: RouteRecordRaw[] = [
   },
 ]
 
-const router = createRouter({ history: createWebHistory(), routes })
+// 桌面客户端（Tauri 壳）走自定义协议，没有服务端 fallback：
+// history 模式下刷新 /dashboard/screen 会直接 404，所以壳内必须用 hash 路由。
+// 判断放在这里而不是 import bridge，是为了让浏览器构建完全不依赖 @tauri-apps/api。
+const inDesktopShell =
+  typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
+const router = createRouter({
+  history: inDesktopShell ? createWebHashHistory() : createWebHistory(),
+  routes,
+})
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()

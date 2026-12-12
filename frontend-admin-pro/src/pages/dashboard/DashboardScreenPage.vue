@@ -66,7 +66,10 @@ async function load() {
       dashboardApi.charts(7).catch(() => null),
       kanbanApi.listOrders({ offset: 0, limit: 50 }).catch(() => ({ items: [] as KanbanOrderOut[] })),
     ])
-    if (s) summary.value = s as DashboardSummaryOut
+    if (s) {
+      summary.value = s as DashboardSummaryOut
+      stampOk()
+    }
     if (c) charts.value = c as DashboardChartsOut
     const orderData = (o as any)?.items ?? []
     orders.value = orderData as KanbanOrderOut[]
@@ -87,22 +90,67 @@ function buildAlerts(s: DashboardSummaryOut | null) {
   alerts.value = list
 }
 
-// ===== 定时器 =====
+// ===== 定时器（先声明：下面的 ensurePolling 会引用 dataTimer）=====
 let dataTimer: number | null = null
 let scrollTimer: number | null = null
 let closeWs: (() => void) | null = null
-const wsLive = ref(false)
+
+// ===== 连接状态（7×24 看板必需：断网必须看得见，不能白屏也不能无声停格）=====
+const wsRetry = ref(0)
+const netAlert = ref(false)
+const lastOkAt = ref('--:--:--')
+let alertTimer: number | null = null
+
+function stampOk() {
+  lastOkAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+}
+/** 断线 5s 后才提示：避免弱网瞬时抖动让状态条反复闪 */
+function scheduleAlert() {
+  if (alertTimer) return
+  alertTimer = window.setTimeout(() => {
+    netAlert.value = true
+  }, 5000)
+}
+function clearAlert() {
+  if (alertTimer) {
+    window.clearTimeout(alertTimer)
+    alertTimer = null
+  }
+  netAlert.value = false
+}
+/** WS 通时停掉 15s 轮询，断了才启用兜底：省掉一半无效请求，且不再出现「WS 好了轮询还在跑」 */
+function ensurePolling(on: boolean) {
+  if (on) {
+    if (!dataTimer) dataTimer = window.setInterval(load, 15_000)
+  } else if (dataTimer) {
+    window.clearInterval(dataTimer)
+    dataTimer = null
+  }
+}
 
 onMounted(() => {
   load()
   closeWs = connectDashboardWS(
     () => load(),
-    () => {
-      wsLive.value = false
-      if (!dataTimer) dataTimer = window.setInterval(load, 15_000)
+    () => ensurePolling(true),
+    {
+      // 重连成功必须补一次数据：断线期间的 refresh 事件已经永久丢失
+      onReconnected: () => {
+        load()
+        clearAlert()
+      },
+      onStateChange: (state, attempt) => {
+        wsRetry.value = attempt
+        if (state === 'open') {
+          clearAlert()
+          ensurePolling(false)
+        } else if (state === 'closed') {
+          scheduleAlert()
+          ensurePolling(true)
+        }
+      },
     },
   )
-  wsLive.value = true
   scrollTimer = window.setInterval(() => {
     if (orders.value.length > visibleRows) {
       scrollIdx.value += scrollStep
@@ -115,6 +163,7 @@ onMounted(() => {
     closeWs?.()
     if (dataTimer) clearInterval(dataTimer)
     if (scrollTimer) clearInterval(scrollTimer)
+    if (alertTimer) clearTimeout(alertTimer)
     clearInterval(ci)
     document.removeEventListener('fullscreenchange', onFSChange)
   })
@@ -294,6 +343,16 @@ const ringCirc = 2 * Math.PI * ringR
         </div>
       </div>
     </footer>
+
+    <!-- 断网状态条：不遮数据、不弹框，只说明「现在看到的是几点几分的数据」 -->
+    <div v-if="netAlert" class="tv-net-alert">
+      <span class="tv-net-dot" />
+      <span>{{ t('dashboard.screen.netOffline') }}</span>
+      <span class="tv-net-sep">·</span>
+      <span>{{ t('dashboard.screen.lastUpdate') }} {{ lastOkAt }}</span>
+      <span class="tv-net-sep">·</span>
+      <span>{{ t('dashboard.screen.retrying') }}({{ wsRetry }})</span>
+    </div>
   </div>
 </template>
 
@@ -314,6 +373,26 @@ const ringCirc = 2 * Math.PI * ringR
   user-select: none;
 }
 .tv-dashboard.is-fullscreen { cursor: none; }
+
+/* 断网状态条：覆盖在顶部，不参与 flex 布局，所以不会把 KPI/列表挤变形 */
+.tv-net-alert {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 200;
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+  padding: 0.35rem 0.8rem;
+  background: rgba(239, 68, 68, 0.92);
+  color: #fff; font-size: 0.8rem; font-weight: 600; letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.tv-net-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: #fff; opacity: 0.9;
+  animation: tv-net-blink 1.2s ease-in-out infinite;
+}
+.tv-net-sep { opacity: 0.5; }
+@keyframes tv-net-blink {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
 
 /* 顶部 */
 .tv-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
