@@ -197,6 +197,14 @@ export default {
       cancelled: '已取消',
     },
   },
+  appCenter: {
+    subtitle: '已启用的扩展应用，可按分类浏览或直接搜索',
+    searchPlaceholder: '搜索应用名称、所属扩展或分类…',
+    all: '全部',
+    empty: '没有匹配的应用',
+    emptyHint: '换个关键字或切换分类试试',
+  },
+
   common: {
     menuSearch: '搜索功能',
     menuSearchPlaceholder: '搜索功能菜单，例如：排产、库存、工资…',
@@ -357,6 +365,7 @@ export default {
     paramsAndOps: '参数与运维',
     home: '首页',
     extensions: '扩展应用',
+    appCenter: '应用中心',
     extCats: {
       ai: 'AI 智能',
       production: '生产制造',

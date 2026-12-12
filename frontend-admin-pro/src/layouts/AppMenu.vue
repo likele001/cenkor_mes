@@ -47,23 +47,10 @@
       </template>
     </el-sub-menu>
 
-    <el-sub-menu v-if="extMenuGroups.length" index="ext-apps">
-      <template #title>
-        <el-icon><Grid /></el-icon>
-        <span>{{ t('menu.extensions') }}</span>
-      </template>
-      <el-sub-menu v-for="cat in extMenuGroups" :key="cat.key" :index="`ext-apps-${cat.key}`">
-        <template #title>
-          <el-icon><component :is="cat.icon" /></el-icon>
-          <span>{{ cat.title }}</span>
-          <span class="ext-cat-count">{{ cat.items.length }}</span>
-        </template>
-        <el-menu-item v-for="it in cat.items" :key="it.path" :index="it.path">
-          <el-icon><component :is="iconOf(it.icon)" /></el-icon>
-          <span>{{ extMenuLabel(it) }}</span>
-        </el-menu-item>
-      </el-sub-menu>
-    </el-sub-menu>
+    <el-menu-item v-if="extMenuItems.length" index="/apps">
+      <el-icon><Grid /></el-icon>
+      <span>{{ t('menu.appCenter') }}</span>
+    </el-menu-item>
 
     <el-menu-item index="/account/profile">
       <el-icon><User /></el-icon>
@@ -130,6 +117,7 @@ import {
 } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
 import { extensionMenus, extensionMeta, type ExtensionMenu } from '@/utils/extensionLoader'
+import { EXT_CAT_ICONS, EXT_CAT_ORDER, extCategoryTitle } from '@/utils/extensionCategories'
 import { useMenuSearchStore, type MenuSearchItem } from '@/stores/menuSearch'
 
 const { t } = useI18n()
@@ -456,28 +444,6 @@ function extMenuLabel(m: ExtensionMenu & { key: string }): string {
 }
 
 /** 扩展菜单按分类归组：分类展示顺序（未知分类追加在后，兜底 other） */
-const EXT_CAT_ORDER: string[] = [
-  'ai', 'production', 'equipment', 'quality', 'warehouse', 'purchase', 'sales',
-  'finance', 'hr', 'business', 'management', 'system', 'productivity', 'other',
-]
-
-const EXT_CAT_ICONS: Record<string, Component> = {
-  ai: MagicStick,
-  production: SetUp,
-  equipment: Monitor,
-  quality: Aim,
-  warehouse: Box,
-  purchase: ShoppingCart,
-  sales: Sell,
-  finance: Wallet,
-  hr: UserFilled,
-  business: Tickets,
-  management: DataBoard,
-  system: Setting,
-  productivity: Files,
-  other: Grid,
-}
-
 const extMenuGroups = computed(() => {
   const buckets = new Map<string, Array<ExtensionMenu & { key: string }>>()
   for (const it of extMenuItems.value) {
@@ -493,7 +459,7 @@ const extMenuGroups = computed(() => {
     .filter((cat) => buckets.has(cat))
     .map((cat) => ({
       key: cat,
-      title: EXT_CAT_ORDER.includes(cat) ? t(`menu.extCats.${cat}`) : cat,
+      title: extCategoryTitle(cat, (k) => t(k)),
       icon: EXT_CAT_ICONS[cat] || Grid,
       items: [...buckets.get(cat)!].sort((a, b) =>
         extMenuLabel(a).localeCompare(extMenuLabel(b), 'zh-CN'),
@@ -545,15 +511,3 @@ watchEffect(() => {
   menuSearch.setItems(next)
 })
 </script>
-
-<style scoped>
-.ext-cat-count {
-  margin-left: auto;
-  padding: 0 6px;
-  border-radius: 999px;
-  font-size: 11px;
-  line-height: 16px;
-  color: var(--el-text-color-secondary);
-  background: var(--el-fill-color-light);
-}
-</style>

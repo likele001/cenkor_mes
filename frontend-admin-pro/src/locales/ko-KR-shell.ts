@@ -168,6 +168,14 @@ export default {
       cancelled: '취소',
     },
   },
+  "appCenter": {
+    "subtitle": "사용 중인 확장 앱입니다. 카테고리로 찾거나 검색하세요.",
+    "searchPlaceholder": "앱, 확장, 카테고리 검색...",
+    "all": "전체",
+    "empty": "일치하는 앱이 없습니다",
+    "emptyHint": "다른 키워드나 카테고리를 선택해 보세요",
+  },
+
   common: {
     "menuSearch": "메뉴 검색",
     "menuSearchPlaceholder": "기능 메뉴 검색 (예: 생산 계획, 재고, 급여)...",
@@ -227,6 +235,7 @@ export default {
   menu: {
     home: '홈',
     extensions: '확장 앱',
+    "appCenter": "앱 센터",
     "extCats": {
       "ai": "AI",
       "production": "생산 제조",

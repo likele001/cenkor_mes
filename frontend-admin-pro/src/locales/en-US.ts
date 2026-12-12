@@ -197,6 +197,14 @@ export default {
       "cancelled": "Cancelled"
     }
   },
+  "appCenter": {
+    "subtitle": "Enabled extension apps. Browse by category or search directly.",
+    "searchPlaceholder": "Search app, extension or category...",
+    "all": "All",
+    "empty": "No matching app",
+    "emptyHint": "Try another keyword or category",
+  },
+
   "common": {
     "menuSearch": "Search menu",
     "menuSearchPlaceholder": "Search features, e.g. planning, stock, payroll...",
@@ -311,6 +319,7 @@ export default {
     "paramsAndOps": "Config & Operations",
     "home": "Home",
     "extensions": "Extension Apps",
+    "appCenter": "App Center",
     "extCats": {
       "ai": "AI",
       "production": "Production",
