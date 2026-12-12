@@ -47,15 +47,22 @@
       </template>
     </el-sub-menu>
 
-    <el-sub-menu v-if="extMenuItems.length" index="ext-apps">
+    <el-sub-menu v-if="extMenuGroups.length" index="ext-apps">
       <template #title>
         <el-icon><Grid /></el-icon>
         <span>{{ t('menu.extensions') }}</span>
       </template>
-      <el-menu-item v-for="it in extMenuItems" :key="it.path" :index="it.path">
-        <el-icon><component :is="iconOf(it.icon)" /></el-icon>
-        <span>{{ extMenuLabel(it) }}</span>
-      </el-menu-item>
+      <el-sub-menu v-for="cat in extMenuGroups" :key="cat.key" :index="`ext-apps-${cat.key}`">
+        <template #title>
+          <el-icon><component :is="cat.icon" /></el-icon>
+          <span>{{ cat.title }}</span>
+          <span class="ext-cat-count">{{ cat.items.length }}</span>
+        </template>
+        <el-menu-item v-for="it in cat.items" :key="it.path" :index="it.path">
+          <el-icon><component :is="iconOf(it.icon)" /></el-icon>
+          <span>{{ extMenuLabel(it) }}</span>
+        </el-menu-item>
+      </el-sub-menu>
     </el-sub-menu>
 
     <el-menu-item index="/account/profile">
@@ -122,7 +129,7 @@ import {
   QuestionFilled,
 } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
-import { extensionMenus, type ExtensionMenu } from '@/utils/extensionLoader'
+import { extensionMenus, extensionMeta, type ExtensionMenu } from '@/utils/extensionLoader'
 import { useMenuSearchStore, type MenuSearchItem } from '@/stores/menuSearch'
 
 const { t } = useI18n()
@@ -448,6 +455,52 @@ function extMenuLabel(m: ExtensionMenu & { key: string }): string {
   return m.i18nKey ? t(m.i18nKey) : m.title
 }
 
+/** 扩展菜单按分类归组：分类展示顺序（未知分类追加在后，兜底 other） */
+const EXT_CAT_ORDER: string[] = [
+  'ai', 'production', 'equipment', 'quality', 'warehouse', 'purchase', 'sales',
+  'finance', 'hr', 'business', 'management', 'system', 'productivity', 'other',
+]
+
+const EXT_CAT_ICONS: Record<string, Component> = {
+  ai: MagicStick,
+  production: SetUp,
+  equipment: Monitor,
+  quality: Aim,
+  warehouse: Box,
+  purchase: ShoppingCart,
+  sales: Sell,
+  finance: Wallet,
+  hr: UserFilled,
+  business: Tickets,
+  management: DataBoard,
+  system: Setting,
+  productivity: Files,
+  other: Grid,
+}
+
+const extMenuGroups = computed(() => {
+  const buckets = new Map<string, Array<ExtensionMenu & { key: string }>>()
+  for (const it of extMenuItems.value) {
+    const cat = extensionMeta.value[it.key]?.category || 'other'
+    if (!buckets.has(cat)) buckets.set(cat, [])
+    buckets.get(cat)!.push(it)
+  }
+  const order = [...EXT_CAT_ORDER]
+  for (const cat of buckets.keys()) {
+    if (!order.includes(cat)) order.push(cat)
+  }
+  return order
+    .filter((cat) => buckets.has(cat))
+    .map((cat) => ({
+      key: cat,
+      title: EXT_CAT_ORDER.includes(cat) ? t(`menu.extCats.${cat}`) : cat,
+      icon: EXT_CAT_ICONS[cat] || Grid,
+      items: [...buckets.get(cat)!].sort((a, b) =>
+        extMenuLabel(a).localeCompare(extMenuLabel(b), 'zh-CN'),
+      ),
+    }))
+})
+
 const visibleGroups = computed(() =>
   groups
     .map((g) => {
@@ -477,10 +530,30 @@ watchEffect(() => {
       }
     }
   }
-  for (const it of extMenuItems.value) {
-    next.push({ path: it.path, title: extMenuLabel(it), group: t('menu.extensions'), icon: iconOf(it.icon) })
+  for (const g of extMenuGroups.value) {
+    for (const it of g.items) {
+      next.push({
+        path: it.path,
+        title: extMenuLabel(it),
+        group: t('menu.extensions'),
+        section: g.title,
+        icon: iconOf(it.icon),
+      })
+    }
   }
   next.push({ path: '/account/profile', title: t('menu.profile'), group: t('menu.profile'), icon: User })
   menuSearch.setItems(next)
 })
 </script>
+
+<style scoped>
+.ext-cat-count {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
+}
+</style>

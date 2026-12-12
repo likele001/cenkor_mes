@@ -72,6 +72,15 @@ interface KeyState {
 
 /** 已注册扩展的菜单项（响应式，AppMenu 消费） */
 export const extensionMenus = ref<Array<ExtensionMenu & { key: string }>>([])
+
+/** 扩展元信息（名称 / 分类 / 图标）：侧边栏据此把扩展菜单按分类归组 */
+export interface ExtensionMeta {
+  name: string
+  category: string
+  icon?: string
+}
+
+export const extensionMeta = ref<Record<string, ExtensionMeta>>({})
 /** 已注册扩展的原始载荷（调试用） */
 export const extensionRegistrations = shallowRef<ExtensionRegistration[]>([])
 
@@ -290,6 +299,17 @@ async function doLoad(): Promise<ExtensionLoadResult> {
     }
     const body = (await resp.json()) as { data?: { items?: Array<Record<string, unknown>> } }
     const items = body?.data?.items ?? []
+    const meta: Record<string, ExtensionMeta> = {}
+    for (const item of items) {
+      const key = String(item.key ?? '')
+      if (!key) continue
+      meta[key] = {
+        name: String(item.name ?? key),
+        category: String(item.category ?? 'other'),
+        icon: item.icon ? String(item.icon) : undefined,
+      }
+    }
+    extensionMeta.value = meta
     const withFrontend = items.filter((x) => x.enabled === true && x.has_frontend === true)
     for (const item of withFrontend) {
       const key = String(item.key ?? '')
@@ -358,6 +378,7 @@ export function isExtensionRouteActive(key: string): boolean {
 function resetExtensions() {
   for (const key of Array.from(keyStates.keys())) unloadExtension(key)
   extensionMenus.value = []
+  extensionMeta.value = {}
   extensionRegistrations.value = []
   extRoutePaths.clear()
   loadedOnce = false
