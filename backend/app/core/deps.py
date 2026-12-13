@@ -41,6 +41,16 @@ def get_current_user(
     user = db.get(User, int(user_id))
     if not user or not user.is_active:
         raise HTTPException(status_code=401, detail="账号无效")
+
+    # 看板令牌（scope=board）：只读 + 按设备校验。
+    # 大屏 7x24 无人值守，令牌只能长期有效，所以风险靠「只读 + 可吊销」控制：
+    # 这里拦下一切非 GET 请求；设备被停用或 token_ver 变了，令牌立即失效。
+    if payload.get("scope") == "board":
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            raise HTTPException(status_code=403, detail="看板令牌仅允许读取数据")
+        device = _validate_board_device(db, payload)
+        request.state.board_device_id = int(device.id)
+
     request.state.token_payload = payload
     return user
 
@@ -103,3 +113,25 @@ def require_pro(feature: str = "专业版功能"):
         return None
     return _dep
 
+
+
+def _validate_board_device(db: Session, payload: dict):
+    """校验看板令牌对应的设备是否仍然有效。
+
+    单独成函数而不是内联，是因为 WebSocket 握手处也要用同一套判断
+    （`app/api/ws/dashboard.py::_user_from_token` 复制了一份等价逻辑，
+    那边不能直接 import 本模块，避免 deps → crud.rbac → ... 的循环导入）。
+    """
+    from app.models.board_device import BoardDevice
+
+    device_id = payload.get("did")
+    token_ver = payload.get("ver")
+    if not isinstance(device_id, int) or not isinstance(token_ver, int):
+        raise HTTPException(status_code=401, detail="看板令牌无效")
+
+    device = db.get(BoardDevice, device_id)
+    if not device or not device.is_active:
+        raise HTTPException(status_code=401, detail="看板设备已停用，请联系管理员重新激活")
+    if int(device.token_ver) != token_ver:
+        raise HTTPException(status_code=401, detail="看板令牌已失效，请重新激活")
+    return device

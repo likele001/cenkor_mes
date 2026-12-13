@@ -15,6 +15,8 @@ from app.api.admin.production.plans import router as admin_plans_router
 from app.api.h5.router import router as h5_router
 from app.api.admin.reports.router import router as admin_reports_router
 from app.api.dashboard.router import router as dashboard_router
+from app.api.desktop.router import router as desktop_router
+from app.api.admin.desktop.router import router as admin_desktop_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.captcha import router as captcha_router
 from app.api.v1.files import router as files_router
@@ -44,6 +46,11 @@ api_router.include_router(captcha_router, prefix="/auth/captcha", tags=["auth-ca
 api_router.include_router(files_router, prefix="/files", tags=["files"])
 api_router.include_router(public_config_router, prefix="/public-config", tags=["public-config"])
 api_router.include_router(dashboard_router, prefix="/dashboard", tags=["dashboard"], dependencies=_admin_deps)
+# 桌面客户端接入：activate 凭激活码免登录换令牌，其余端点要求看板令牌
+api_router.include_router(desktop_router, prefix="/desktop", tags=["desktop"])
+api_router.include_router(
+    admin_desktop_router, prefix="/admin/desktop", tags=["admin-desktop"], dependencies=_admin_deps
+)
 api_router.include_router(admin_master_router, prefix="/admin/master", tags=["admin-master"], dependencies=_admin_deps)
 api_router.include_router(admin_production_router, prefix="/admin/production", tags=["admin-production"], dependencies=_admin_deps)
 api_router.include_router(admin_system_router, prefix="/admin/system", tags=["admin-system"], dependencies=_admin_deps)

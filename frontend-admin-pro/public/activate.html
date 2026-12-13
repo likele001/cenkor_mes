@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CenkorMES 看板激活</title>
+    <!--
+      激活页：壳内首次启动 / 令牌被吊销时显示。
+      内联 <style> 是允许的（CSP 里 style-src 有 unsafe-inline），
+      但脚本必须是外部文件（script-src 只放行 'self' 与 blob:）。
+    -->
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        background: #0b1220;
+        color: #e2e8f0;
+        font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        user-select: none;
+        -webkit-user-select: none;
+        overflow-y: auto;
+        padding: 24px 0;
+      }
+      /* 工位机常见 1024×768：卡片要压扁，否则底部按钮出屏 */
+      @media (max-height: 780px) {
+        .card {
+          padding: 24px 28px 20px;
+        }
+        .sub {
+          margin: 8px 0 14px;
+        }
+        label {
+          margin: 11px 0 5px;
+        }
+        input {
+          height: 38px;
+        }
+        button {
+          height: 40px;
+          margin-top: 18px;
+        }
+        .hint {
+          margin-top: 14px;
+          padding-top: 12px;
+        }
+      }
+      .card {
+        width: 480px;
+        max-width: calc(100vw - 48px);
+        padding: 40px 40px 32px;
+        background: #111a2e;
+        border: 1px solid rgba(148, 163, 184, 0.16);
+        border-radius: 14px;
+        box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 6px;
+      }
+      .logo {
+        width: 36px;
+        height: 36px;
+        border-radius: 9px;
+        background: #0b1220;
+        border: 2px solid #2dd4bf;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .logo svg {
+        width: 22px;
+        height: 22px;
+      }
+      h1 {
+        font-size: 19px;
+        margin: 0;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+      }
+      .sub {
+        color: #94a3b8;
+        font-size: 13px;
+        line-height: 1.7;
+        margin: 10px 0 26px;
+      }
+      label {
+        display: block;
+        font-size: 13px;
+        color: #94a3b8;
+        margin: 16px 0 7px;
+      }
+      input {
+        width: 100%;
+        height: 42px;
+        padding: 0 13px;
+        background: #0b1220;
+        border: 1px solid rgba(148, 163, 184, 0.26);
+        border-radius: 8px;
+        color: #e2e8f0;
+        font-size: 14px;
+        font-family: inherit;
+        outline: none;
+        user-select: text;
+        -webkit-user-select: text;
+        transition: border-color 120ms ease, box-shadow 120ms ease;
+      }
+      input:focus {
+        border-color: #2dd4bf;
+        box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.14);
+      }
+      input.code {
+        letter-spacing: 5px;
+        font-family: Consolas, "Courier New", monospace;
+        font-size: 17px;
+        text-transform: uppercase;
+      }
+      button {
+        width: 100%;
+        height: 44px;
+        margin-top: 26px;
+        background: #2dd4bf;
+        border: none;
+        border-radius: 8px;
+        color: #04211d;
+        font-size: 15px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        transition: background-color 120ms ease, transform 60ms ease;
+      }
+      button:hover {
+        background: #5eead4;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      button:disabled {
+        background: #1e3a38;
+        color: #5b7c7a;
+        cursor: default;
+        transform: none;
+      }
+      .status {
+        min-height: 20px;
+        margin-top: 16px;
+        font-size: 13px;
+        line-height: 1.6;
+      }
+      .status.err {
+        color: #fca5a5;
+      }
+      .status.ok {
+        color: #5eead4;
+      }
+      .hint {
+        margin-top: 22px;
+        padding-top: 18px;
+        border-top: 1px solid rgba(148, 163, 184, 0.12);
+        color: #64748b;
+        font-size: 12px;
+        line-height: 1.8;
+      }
+      .meta {
+        margin-top: 10px;
+        color: #475569;
+        font-size: 11px;
+        font-family: Consolas, monospace;
+        word-break: break-all;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="brand">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#2dd4bf" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="15" rx="3" />
+            <path d="M6 14l3.2-3.4 2.6 2.8L18 7.5" />
+          </svg>
+        </div>
+        <h1>CenkorMES 看板激活</h1>
+      </div>
+      <p class="sub">
+        输入服务器地址与管理员生成的激活码。<br />
+        激活码与本机绑定，换机后需重新生成。
+      </p>
+
+      <label for="server">服务器地址</label>
+      <input id="server" type="text" placeholder="http://192.168.1.10:8500" autocomplete="off" spellcheck="false" />
+
+      <label for="code">激活码</label>
+      <input id="code" class="code" type="text" placeholder="8 位激活码" maxlength="12" autocomplete="off" spellcheck="false" />
+
+      <label for="name">看板名称（可选）</label>
+      <input id="name" type="text" placeholder="一号车间" autocomplete="off" />
+
+      <button id="submit">激 活</button>
+      <div id="status" class="status"></div>
+
+      <div class="hint">
+        激活码在管理端「系统 → 看板设备」里创建，有效期 30 天。<br />
+        找不到入口时，可用管理员账号登录管理后台后访问 /api/admin/desktop/devices 接口。
+      </div>
+      <div id="meta" class="meta"></div>
+    </div>
+    <script src="/activate.js"></script>
+  </body>
+</html>

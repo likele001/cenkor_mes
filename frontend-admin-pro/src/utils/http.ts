@@ -5,6 +5,8 @@ import { ElMessage } from 'element-plus'
 import type { ApiResp } from '@/types/api'
 import { i18n } from '@/locales'
 import { getToken, clearToken } from '@/utils/token'
+import { resolveApiBase } from '@/utils/api-base'
+import { isDesktopShell } from '@/utils/desktop'
 
 type BizError = Error & { bizCode?: number }
 
@@ -40,6 +42,10 @@ export class HttpClient {
     })
 
     this.ins.interceptors.request.use((config) => {
+      // 桌面壳里必须换成配置里的绝对地址：相对 /api 在 tauri.localhost 下
+      // 会命中壳自己的资源协议，返回 index.html（200 + text/html），
+      // 表现是「接口全成功、数据全是 0」，且浏览器 Network 里看不出异常。
+      config.baseURL = resolveApiBase()
       const token = getToken()
       if (token) config.headers.set('Authorization', `Bearer ${token}`)
       else config.headers.delete('Authorization')
@@ -62,7 +68,9 @@ export class HttpClient {
       (error: AxiosError) => {
         if (error.response?.status === 401) {
           clearToken()
-          location.href = '/login'
+          // 桌面壳里没有登录页，跳 /login 只会得到空白页；
+          // 交给下次启动引导判定，令牌被吊销时自动进激活页。
+          if (!isDesktopShell) location.href = '/login'
           return Promise.reject(error)
         }
         return Promise.reject(error)

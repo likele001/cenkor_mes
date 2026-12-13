@@ -39,16 +39,22 @@ app = FastAPI(title=settings.APP_NAME)
 # 安全响应头：全局补发，不覆盖已有值
 app.add_middleware(SecurityHeadersMiddleware)
 
-# CORS：仅当显式配置了 CORS_ORIGINS（逗号分隔）时才启用白名单
-if settings.CORS_ORIGINS:
-    _allowed = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=_allowed,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+# CORS：浏览器端同源不需要；桌面壳必须放行，否则请求被浏览器拦掉。
+# Tauri 2 在 Windows 上的页面来源固定是 http(s)://tauri.localhost，
+# 这两个来源写死在这里，避免成为「客户漏配 .env」导致的隐性故障。
+_DESKTOP_SHELL_ORIGINS = ["http://tauri.localhost", "https://tauri.localhost"]
+
+_configured_origins = [o.strip() for o in settings.CORS_ORIGINS.split(",") if o.strip()]
+_allowed = sorted({*_configured_origins, *_DESKTOP_SHELL_ORIGINS})
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allowed,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    # 桌面壳首次激活要读返回体里的业务码，暴露自定义头不是必须的，但保留便于排查
+    expose_headers=["X-Request-Id"],
+)
 
 # Host 头校验：仅当显式配置了 TRUSTED_HOSTS 时才启用
 if settings.TRUSTED_HOSTS:

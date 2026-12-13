@@ -33,7 +33,10 @@ class Settings(BaseSettings):
     ADMIN_INIT_PASSWORD: str = ""
 
     # 安全基线
-    JWT_SECRET_MIN_LENGTH: int = 32          # 生产环境 JWT 密钥最小长度
+    JWT_SECRET_MIN_LENGTH: int = 32
+    # 看板/工位令牌有效期（天）。大屏无人值守，不能按用户令牌 8 小时算，
+    # 靠只读 + 设备级吊销控制风险，而不是靠短过期。
+    BOARD_TOKEN_EXPIRE_DAYS: int = 3650          # 生产环境 JWT 密钥最小长度
     PASSWORD_MIN_LENGTH: int = 6             # 用户密码最小长度（兼容内置种子账号长度）
     CORS_ORIGINS: str = ""                   # 允许跨域的来源，逗号分隔；留空则不开启 CORS
     TRUSTED_HOSTS: str = ""                  # 允许的 Host，逗号分隔；生产建议固定，留空不启用校验

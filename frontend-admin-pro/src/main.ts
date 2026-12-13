@@ -16,6 +16,7 @@ import router from './router'
 import { installChunkReloadHandlers } from '@/utils/chunk-reload'
 import { installExtensionBridge } from '@/utils/extensionBridge'
 import { setupExtensionLoader } from '@/utils/extensionLoader'
+import { bootstrapDesktop, shouldRedirectToActivate } from '@/utils/desktop'
 
 initAdminTheme()
 installChunkReloadHandlers()
@@ -25,8 +26,23 @@ installChunkReloadHandlers()
 installExtensionBridge()
 setupExtensionLoader({ router })
 
-const app = createApp(App)
-app.use(createPinia())
-app.use(router)
-app.use(i18n)
-app.mount('#app')
+// 桌面壳启动引导：先确定服务器地址与看板令牌，再挂载应用。
+// 顺序不能反——挂载后再改 baseURL，首屏的接口已经打到 tauri.localhost 了。
+async function bootstrap() {
+  const result = await bootstrapDesktop()
+
+  // 未配置 / 未激活 / 令牌被吊销 → 进激活页。
+  // 服务器暂时不可达（unreachable）不跳：一次网络抖动不该把 7×24 大屏踢到配置界面。
+  if (shouldRedirectToActivate(result)) {
+    location.replace('/activate.html')
+    return
+  }
+
+  const app = createApp(App)
+  app.use(createPinia())
+  app.use(router)
+  app.use(i18n)
+  app.mount('#app')
+}
+
+void bootstrap()

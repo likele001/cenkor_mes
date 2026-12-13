@@ -1,6 +1,7 @@
 # Copyright (C) 2026 CenkorMES Project
 # SPDX-License-Identifier: AGPL-3.0
 from app.models.base import Base
+from app.models.board_device import BoardDevice
 from app.models.attachment import Attachment
 from app.models.customer import Customer
 from app.models.customer_product import CustomerProduct
@@ -57,6 +58,7 @@ from app.models.upgrade_job import UpgradeJob
 
 __all__ = [
     "Base",
+    "BoardDevice",
     "Tenant",
     "User",
     "Department",

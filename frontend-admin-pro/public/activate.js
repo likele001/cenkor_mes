@@ -1,0 +1,137 @@
+// Copyright (C) 2026 CenkorMES Project
+// SPDX-License-Identifier: AGPL-3.0
+//
+// 激活页脚本（外部文件，因为壳的 CSP 只放行 'self' 脚本）
+//
+// 流程：
+//   1. 读当前配置回填（重装/换服务器时不用重敲）
+//   2. 取本机指纹（Rust device_id，取 MachineGuid 派生值）
+//   3. POST {server}/api/desktop/activate 换令牌
+//   4. 令牌交给 Rust 保存（不落 localStorage：清缓存不影响，重启自动进画面）
+//   5. 整页跳回看板
+
+(function () {
+  'use strict'
+
+  var serverEl = document.getElementById('server')
+  var codeEl = document.getElementById('code')
+  var nameEl = document.getElementById('name')
+  var submitEl = document.getElementById('submit')
+  var statusEl = document.getElementById('status')
+  var metaEl = document.getElementById('meta')
+
+  function invoke(cmd, args) {
+    var internals = window.__TAURI_INTERNALS__
+    if (!internals || !internals.invoke) return Promise.reject(new Error('不在桌面壳内'))
+    return internals.invoke(cmd, args)
+  }
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text || ''
+    statusEl.className = 'status' + (kind ? ' ' + kind : '')
+  }
+
+  function trimSlash(s) {
+    return String(s || '').trim().replace(/\/+$/, '')
+  }
+
+  // ---------- 回填当前配置 ----------
+  invoke('board_config_get')
+    .then(function (cfg) {
+      cfg = cfg || {}
+      if (cfg.server_url) serverEl.value = cfg.server_url
+      if (cfg.board_name) nameEl.value = cfg.board_name
+    })
+    .catch(function () {})
+
+  invoke('desktop_info')
+    .then(function (info) {
+      info = info || {}
+      metaEl.textContent =
+        '设备指纹 ' + (info.device_id || '未知') + ' · 客户端 v' + (info.version || '?') +
+        ' · ' + (info.os || '') + '/' + (info.arch || '')
+    })
+    .catch(function () {})
+
+  function activate() {
+    var server = trimSlash(serverEl.value)
+    var code = String(codeEl.value || '').replace(/[\s-]/g, '').toUpperCase()
+    var boardName = String(nameEl.value || '').trim()
+
+    if (!/^https?:\/\/.+/i.test(server)) {
+      setStatus('服务器地址需要以 http:// 或 https:// 开头', 'err')
+      serverEl.focus()
+      return
+    }
+    if (code.length < 6) {
+      setStatus('请填写 8 位激活码', 'err')
+      codeEl.focus()
+      return
+    }
+
+    submitEl.disabled = true
+    setStatus('正在激活…')
+
+    invoke('desktop_info')
+      .then(function (info) {
+        var deviceFp = (info && info.device_id) || 'unknown-device'
+        return fetch(server + '/api/desktop/activate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            code: code,
+            device_fp: deviceFp,
+            board_name: boardName || null,
+          }),
+        })
+          .then(function (resp) {
+            return resp.json().catch(function () {
+              return null
+            })
+          })
+          .then(function (body) {
+            if (!body || body.code !== 200) {
+              var msg = (body && body.msg) || '激活失败，请检查服务器地址与激活码'
+              throw new Error(msg)
+            }
+            return body.data
+          })
+          .then(function (data) {
+            return invoke('board_token_save', { token: data.token })
+              .then(function () {
+                return invoke('board_config_get')
+              })
+              .then(function (cfg) {
+                cfg = cfg || {}
+                cfg.server_url = server
+                if (boardName) cfg.board_name = boardName
+                return invoke('board_config_save', { cfg: cfg })
+              })
+              .then(function () {
+                setStatus('激活成功，正在进入看板…', 'ok')
+                setTimeout(function () {
+                  location.replace('/index.html#/dashboard/screen')
+                }, 600)
+              })
+          })
+      })
+      .catch(function (e) {
+        submitEl.disabled = false
+        var msg = (e && e.message) || String(e)
+        if (msg.indexOf('Failed to fetch') >= 0 || msg.indexOf('fetch') >= 0) {
+          msg = '无法连接服务器，请确认地址、端口与网络：' + server
+        }
+        setStatus(msg, 'err')
+      })
+  }
+
+  submitEl.addEventListener('click', activate)
+  ;[serverEl, codeEl, nameEl].forEach(function (el) {
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') activate()
+    })
+  })
+
+  // 大屏通常没有键盘：自动聚焦激活码，插扫码枪可直接扫
+  codeEl.focus()
+})();

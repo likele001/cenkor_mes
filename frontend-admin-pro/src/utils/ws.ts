@@ -10,6 +10,7 @@
 // 重连策略：指数退避 1s→2s→5s→10s→30s 封顶，叠加 ±20% 抖动，
 // 避免一个车间 4–6 块屏在服务器重启后同一秒一起重连把后端 WS 打满。
 import { getToken } from '@/utils/token'
+import { resolveWsUrl } from '@/utils/api-base'
 
 export type DashboardWSMessage = { type: string; channel?: string }
 export type WsState = 'connecting' | 'open' | 'closed'
@@ -80,8 +81,12 @@ export function connectDashboardWS(
 
     setState('connecting')
 
+    // 桌面壳里 window.location.host 是 tauri.localhost，连不上后端；
+    // 配置过服务器地址时用绝对地址，浏览器环境保持原行为。
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const url = `${proto}//${window.location.host}/api/ws/dashboard?token=${encodeURIComponent(token)}`
+    const url =
+      resolveWsUrl(token) ??
+      `${proto}//${window.location.host}/api/ws/dashboard?token=${encodeURIComponent(token)}`
 
     try {
       ws = new WebSocket(url)

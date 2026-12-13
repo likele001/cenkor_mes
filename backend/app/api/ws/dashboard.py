@@ -31,6 +31,21 @@ def _user_from_token(token: str) -> User | None:
         user = db.get(User, int(user_id))
         if not user or not user.is_active:
             return None
+
+        # 看板令牌也要能连 WS，否则大屏只能靠轮询，断线自愈就白做了。
+        # 这里内联一份与 deps._validate_board_device 等价的校验：
+        # 避免 ws 模块 import deps 时拉起 crud/rbac 的整条依赖链。
+        if payload.get("scope") == "board":
+            from app.models.board_device import BoardDevice
+
+            did = payload.get("did")
+            ver = payload.get("ver")
+            if not isinstance(did, int) or not isinstance(ver, int):
+                return None
+            device = db.get(BoardDevice, did)
+            if not device or not device.is_active or int(device.token_ver) != ver:
+                return None
+
         return user
     except JWTError:
         return None
