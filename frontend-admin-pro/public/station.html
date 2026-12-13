@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CenkorMES 工位台</title>
+    <link rel="stylesheet" href="/desktop-shell.css" />
+    <link rel="stylesheet" href="/station.css" />
+  </head>
+  <body>
+    <div id="station" class="st">
+      <!-- 左侧导航 -->
+      <nav class="st-rail">
+        <div class="st-rail-logo">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="15" rx="3" /><path d="M6 14l3.2-3.4 2.6 2.8L18 7.5" />
+          </svg>
+        </div>
+        <button class="st-nav is-active" data-view="report">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6l1 3h3v15H5V6h3z"/><path d="M9 12h6M9 16h4"/></svg>
+          <span>报工工位</span>
+        </button>
+        <button class="st-nav" data-view="wh">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9l9-6 9 6v11H3z"/><path d="M9 20v-6h6v6"/></svg>
+          <span>收发货</span>
+        </button>
+        <button class="st-nav" data-view="qc">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6v3H9z"/><path d="M5 6h14v15H5z"/><path d="M8.5 13l2 2 4-4"/></svg>
+          <span>质检台</span>
+        </button>
+        <div class="st-rail-gap"></div>
+        <button class="st-nav st-nav-sm" id="btn-board">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/></svg>
+          <span>车间大屏</span>
+        </button>
+        <button class="st-nav st-nav-sm" id="btn-admin">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M8 12h8"/></svg>
+          <span>管理端</span>
+        </button>
+      </nav>
+
+      <!-- 内容区 -->
+      <main class="st-main">
+        <header class="st-head">
+          <div>
+            <h1 id="st-title">报工工位</h1>
+            <p id="st-sub">选择左侧任务，录入良品/不良数量后提交</p>
+          </div>
+          <div class="st-head-right">
+            <span class="st-clock" id="st-clock">--:--</span>
+            <button class="st-ghost" id="btn-refresh">刷新</button>
+          </div>
+        </header>
+
+        <!-- 报工 -->
+        <section class="st-view is-active" data-view="report">
+          <div class="st-split">
+            <div class="st-panel st-list-panel">
+              <div class="st-panel-head">
+                <span>待报工任务</span>
+                <div class="st-chips" id="task-filter">
+                  <button class="is-active" data-status="working">进行中</button>
+                  <button data-status="">全部</button>
+                </div>
+              </div>
+              <div class="st-list" id="task-list"></div>
+            </div>
+
+            <div class="st-panel st-detail" id="report-detail">
+              <div class="st-empty">← 先从左边选一个任务</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 收发货 -->
+        <section class="st-view" data-view="wh">
+          <div class="st-tabs">
+            <button class="is-active" data-wh="in">收货入库</button>
+            <button data-wh="out">发货出库</button>
+          </div>
+          <div class="st-split">
+            <div class="st-panel st-list-panel">
+              <div class="st-panel-head"><span id="wh-list-title">入库单</span></div>
+              <div class="st-list" id="wh-list"></div>
+            </div>
+            <div class="st-panel st-detail">
+              <div class="st-panel-head"><span>快捷收货</span></div>
+              <div class="st-form">
+                <label>收货仓库</label>
+                <select id="in-warehouse"></select>
+                <label>物料 / SKU</label>
+                <div class="st-suggest">
+                  <input id="in-sku-keyword" placeholder="输入编码或名称搜索，例如 面料" autocomplete="off" />
+                  <div class="st-suggest-list" id="in-sku-list"></div>
+                </div>
+                <label>数量</label>
+                <input id="in-qty" type="number" min="1" value="1" />
+                <label>备注</label>
+                <input id="in-remark" placeholder="可不填" />
+                <button class="st-primary" id="btn-quick-in">创建入库单并入账</button>
+                <p class="st-hint" id="in-picked">未选择物料</p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 质检 -->
+        <section class="st-view" data-view="qc">
+          <div class="st-split">
+            <div class="st-panel st-list-panel">
+              <div class="st-panel-head"><span>检验单</span></div>
+              <div class="st-list" id="qc-list"></div>
+            </div>
+            <div class="st-panel st-detail">
+              <div class="st-panel-head"><span id="qc-detail-title">新建检验单</span></div>
+              <div class="st-detail-body" id="qc-detail"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="st-toast" id="st-toast"></div>
+    <script src="/desktop-shell.js"></script>
+    <script src="/station.js"></script>
+  </body>
+</html>
