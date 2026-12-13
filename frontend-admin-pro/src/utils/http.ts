@@ -6,7 +6,7 @@ import type { ApiResp } from '@/types/api'
 import { i18n } from '@/locales'
 import { getToken, clearToken } from '@/utils/token'
 import { resolveApiBase } from '@/utils/api-base'
-import { isDesktopShell } from '@/utils/desktop'
+import { isDesktopShell, isStationShell } from '@/utils/desktop'
 
 type BizError = Error & { bizCode?: number }
 
@@ -71,6 +71,8 @@ export class HttpClient {
           // 桌面壳里没有登录页，跳 /login 只会得到空白页；
           // 交给下次启动引导判定，令牌被吊销时自动进激活页。
           if (!isDesktopShell) location.href = '/login'
+          // 工位机：回 SPA 的登录路由。壳里整页跳 /login 是 404（没有这个静态文件）
+          else if (isStationShell()) location.hash = '#/login'
           return Promise.reject(error)
         }
         return Promise.reject(error)

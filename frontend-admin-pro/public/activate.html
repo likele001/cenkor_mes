@@ -154,6 +154,19 @@
         cursor: default;
         transform: none;
       }
+      button.ghost {
+        margin-top: 10px;
+        height: 40px;
+        background: transparent;
+        border: 1px solid rgba(148, 163, 184, 0.28);
+        color: #94a3b8;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      button.ghost:hover {
+        background: rgba(148, 163, 184, 0.08);
+        color: #cbd5e1;
+      }
       .status {
         min-height: 20px;
         margin-top: 16px;
@@ -209,6 +222,7 @@
       <input id="name" type="text" placeholder="一号车间" autocomplete="off" />
 
       <button id="submit">激 活</button>
+      <button id="station" class="ghost">工位机模式：只填服务器地址，用账号登录</button>
       <div id="status" class="status"></div>
 
       <div class="hint">

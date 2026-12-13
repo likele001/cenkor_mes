@@ -16,7 +16,11 @@ import router from './router'
 import { installChunkReloadHandlers } from '@/utils/chunk-reload'
 import { installExtensionBridge } from '@/utils/extensionBridge'
 import { setupExtensionLoader } from '@/utils/extensionLoader'
-import { bootstrapDesktop, shouldRedirectToActivate } from '@/utils/desktop'
+import {
+  bootstrapDesktop,
+  getShellMode,
+  shouldRedirectToActivate,
+} from '@/utils/desktop'
 
 initAdminTheme()
 installChunkReloadHandlers()
@@ -36,6 +40,12 @@ async function bootstrap() {
   if (shouldRedirectToActivate(result)) {
     location.replace('/activate.html')
     return
+  }
+
+  // 形态决定落地页：工位机进管理端主界面（左侧菜单即多模块入口），看板机直接进大屏。
+  // 只在没有 hash 时决定，用户自己点过的路由不覆盖。
+  if (!location.hash || location.hash === '#' || location.hash === '#/') {
+    location.hash = getShellMode() === 'board' ? '#/dashboard/screen' : '#/dashboard'
   }
 
   const app = createApp(App)

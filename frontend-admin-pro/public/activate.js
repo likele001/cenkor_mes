@@ -18,6 +18,7 @@
   var nameEl = document.getElementById('name')
   var submitEl = document.getElementById('submit')
   var statusEl = document.getElementById('status')
+  var stationEl = document.getElementById('station')
   var metaEl = document.getElementById('meta')
 
   function invoke(cmd, args) {
@@ -104,6 +105,8 @@
               .then(function (cfg) {
                 cfg = cfg || {}
                 cfg.server_url = server
+                cfg.mode = 'board'
+                cfg.kiosk = true
                 if (boardName) cfg.board_name = boardName
                 return invoke('board_config_save', { cfg: cfg })
               })
@@ -125,6 +128,35 @@
       })
   }
 
+  // 工位机：只要服务器地址，不绑设备、不要激活码，进去用账号登录
+  function saveStation() {
+    var server = trimSlash(serverEl.value)
+    if (!/^https?:\/\/.+/i.test(server)) {
+      setStatus('服务器地址需要以 http:// 或 https:// 开头', 'err')
+      serverEl.focus()
+      return
+    }
+    setStatus('正在保存…')
+    invoke('board_config_get')
+      .then(function (cfg) {
+        cfg = cfg || {}
+        cfg.server_url = server
+        cfg.mode = 'station'
+        cfg.kiosk = false
+        return invoke('board_config_save', { cfg: cfg })
+      })
+      .then(function () {
+        setStatus('已保存，正在进入客户端…', 'ok')
+        setTimeout(function () {
+          location.replace('/index.html#/dashboard')
+        }, 500)
+      })
+      .catch(function (e) {
+        setStatus((e && e.message) || String(e), 'err')
+      })
+  }
+
+  if (stationEl) stationEl.addEventListener('click', saveStation)
   submitEl.addEventListener('click', activate)
   ;[serverEl, codeEl, nameEl].forEach(function (el) {
     el.addEventListener('keydown', function (e) {

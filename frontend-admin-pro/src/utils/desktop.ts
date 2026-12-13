@@ -1,12 +1,18 @@
 // Copyright (C) 2026 CenkorMES Project
 // SPDX-License-Identifier: AGPL-3.0
 //
-// 桌面壳（Tauri）启动引导：拿到服务器地址与看板令牌，注入到全局。
+// 桌面壳（Tauri）启动引导。
 //
-// 三条链路缺一不可：
+// 一个安装包，两种形态（config.json 的 mode 字段决定）：
+//
+//   station（默认）工位机：普通窗口 + 账号登录 + 完整管理端（左侧菜单多模块）
+//                   —— 不注入设备令牌，否则只读 scope=board 的令牌会把
+//                      所有写操作打成 403，看起来像「功能全坏了」
+//   board          看板机：全屏 Kiosk + 只读设备令牌 + 直接进大屏
+//
+// 两条链路缺一不可：
 // 1. server_url → api-base（否则请求打到 tauri.localhost，返回 index.html，静默全 0）
-// 2. board token → localStorage（http.ts / ws.ts 都从 getToken() 取值）
-// 3. 令牌自检 → 失败就去激活页（令牌被吊销时必须能踢出去，否则大屏永远停在旧数据）
+// 2. board 模式下 board token → localStorage（http.ts / ws.ts 都从 getToken() 取值）
 
 import { setDesktopServer } from '@/utils/api-base'
 
@@ -16,10 +22,25 @@ export const isDesktopShell =
 const TOKEN_KEY = 'cenkormes_admin_token'
 const MODE_KEY = `${TOKEN_KEY}_storage_mode`
 
+export type ShellMode = 'station' | 'board'
+
+/** 启动期间确定，之后只读：避免各处反复 invoke 拿配置 */
+let shellMode: ShellMode = 'station'
+
+export function getShellMode(): ShellMode {
+  return shellMode
+}
+
+/** 工位机形态：需要账号登录，401 要回登录页而不是激活页 */
+export function isStationShell(): boolean {
+  return isDesktopShell && shellMode === 'station'
+}
+
 type BoardConfig = {
   server_url?: string
   license_key?: string
   board_name?: string
+  mode?: string
   kiosk?: boolean
 }
 
@@ -66,8 +87,27 @@ export async function bootstrapDesktop(): Promise<BootstrapResult> {
   const serverUrl = trimSlash((cfg.server_url || '').trim())
   if (!serverUrl) return { ok: false, reason: 'no-config' }
 
+  shellMode = (cfg.mode || '').toLowerCase() === 'board' ? 'board' : 'station'
+
   // 先把 API 基址切过去，后续请求才有意义
   setDesktopServer(serverUrl)
+
+  // 工位机：走正常账号登录，本地已有登录态就沿用，没有就由路由跳 /login
+  if (shellMode === 'station') {
+    // 清掉看板令牌留下的「伪登录态」：它是 scope=board 的只读令牌，
+    // 留着会让管理端看起来已登录、但所有写操作都 403，比不登录更难排查。
+    try {
+      const boardToken = await invoke<string | null>('board_token_get')
+      const saved = localStorage.getItem(TOKEN_KEY)
+      if (boardToken && saved === boardToken) {
+        localStorage.removeItem(TOKEN_KEY)
+        localStorage.removeItem(MODE_KEY)
+      }
+    } catch {
+      /* 读不到令牌不影响进登录页 */
+    }
+    return { ok: true, serverUrl }
+  }
 
   let token: string | null = null
   try {
