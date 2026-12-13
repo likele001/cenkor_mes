@@ -1,0 +1,122 @@
+/* ============================================================
+   CenkorMES 桌面壳覆盖层（desktop-shell.css）
+   仅在 Tauri 桌面壳内加载，浏览器访问管理端不受影响。
+   目标：去掉「网页味」，让看板看起来像一个原生 Windows 程序。
+   ============================================================ */
+
+/* ---------- 1. 字体：Windows 原生 UI 字体栈 ---------- */
+html.desktop-shell,
+html.desktop-shell body,
+html.desktop-shell #app {
+  font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI",
+    "PingFang SC", "Hiragino Sans GB", "Source Han Sans SC", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* ---------- 2. 禁止选中文字（输入类控件除外） ---------- */
+html.desktop-shell body {
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+html.desktop-shell input,
+html.desktop-shell textarea,
+html.desktop-shell select,
+html.desktop-shell [contenteditable="true"],
+html.desktop-shell .el-input__inner,
+html.desktop-shell .el-textarea__inner,
+html.desktop-shell pre,
+html.desktop-shell code {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* ---------- 3. 禁止拖拽图片/链接（网页特征之一） ---------- */
+html.desktop-shell img,
+html.desktop-shell a,
+html.desktop-shell svg,
+html.desktop-shell canvas {
+  -webkit-user-drag: none;
+  user-drag: none;
+}
+
+/* ---------- 4. 去掉移动端式的点击高亮与回弹 ---------- */
+html.desktop-shell body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+html.desktop-shell {
+  overscroll-behavior: none;
+}
+
+/* ---------- 5. 滚动条：细、深色、贴合暗色大屏 ---------- */
+html.desktop-shell ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+html.desktop-shell ::-webkit-scrollbar-track {
+  background: transparent;
+}
+html.desktop-shell ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 6px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+html.desktop-shell ::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.46);
+  background-clip: padding-box;
+}
+html.desktop-shell ::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ---------- 6. 交互反馈：按下有 1px 下沉感（原生按钮手感） ---------- */
+html.desktop-shell button:not(:disabled):active,
+html.desktop-shell .el-button:not(.is-disabled):active {
+  transform: translateY(1px);
+}
+html.desktop-shell button,
+html.desktop-shell .el-button {
+  transition: background-color 110ms ease, border-color 110ms ease,
+    color 110ms ease, box-shadow 110ms ease, transform 60ms ease !important;
+}
+
+/* ---------- 7. 焦点环：只在键盘操作时出现 ---------- */
+html.desktop-shell :focus {
+  outline: none;
+}
+html.desktop-shell :focus-visible {
+  outline: 2px solid rgba(45, 212, 191, 0.75);
+  outline-offset: 2px;
+}
+
+/* ---------- 8. 全局禁用「文字光标」误触 ---------- */
+html.desktop-shell body,
+html.desktop-shell div,
+html.desktop-shell span,
+html.desktop-shell p,
+html.desktop-shell h1,
+html.desktop-shell h2,
+html.desktop-shell h3,
+html.desktop-shell h4,
+html.desktop-shell li,
+html.desktop-shell td,
+html.desktop-shell th {
+  cursor: default;
+}
+
+/* ---------- 9. 首屏防白闪：与窗口底色一致 ---------- */
+html.desktop-shell,
+html.desktop-shell body {
+  background-color: #0b1220;
+}
+
+/* ---------- 10. 禁掉长按弹出的系统菜单图标 ---------- */
+html.desktop-shell img {
+  -webkit-touch-callout: none;
+}

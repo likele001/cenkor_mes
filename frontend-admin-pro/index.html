@@ -16,6 +16,9 @@
         })
       }
     </script>
+      <!-- 桌面壳覆盖层：仅在 Tauri 壳内生效（脚本自带 __TAURI_INTERNALS__ 判断），浏览器访问无影响 -->
+    <link rel="stylesheet" href="/desktop-shell.css" />
+    <script src="/desktop-shell.js"></script>
   </head>
   <body>
     <div id="app">
