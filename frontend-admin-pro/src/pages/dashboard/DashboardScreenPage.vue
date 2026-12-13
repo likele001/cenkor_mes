@@ -44,14 +44,38 @@ function onFSChange() { fullscreen.value = !!document.fullscreenElement }
 // ===== 自动轮播 =====
 const scrollIdx = ref(0)
 const scrollStep = 1
-const rowH = 56
-const visibleRows = 8
+// 行高与可见行数按容器真实高度反算：原来写死 8 行 x 56px，在 1080p 面板只分到约 370px，
+// 列表直接顶穿面板盖到底部报警条，最后一行还被屏幕底边裁掉。
+const rowMin = 44
+const rowMax = 64
+const rowH = ref(52)
+const visibleRows = ref(8)
 
 const scrollOrders = computed(() => {
   const base = orders.value
-  if (base.length <= visibleRows) return base
-  return [...base, ...base.slice(0, visibleRows)]
+  if (base.length <= visibleRows.value) return base
+  return [...base, ...base.slice(0, visibleRows.value)]
 })
+
+// 列表可用高度测量：行数 = 取整(高度/理想行高 56)，行高再回填均分，填满不留缝也不溢出
+const listBoxRef = ref<HTMLElement | null>(null)
+let listRO: ResizeObserver | null = null
+function measureList() {
+  const el = listBoxRef.value
+  if (!el) return
+  const avail = el.clientHeight
+  if (!avail) return
+  const rows = Math.max(3, Math.min(14, Math.floor(avail / 56)))
+  rowH.value = Math.max(rowMin, Math.min(rowMax, Math.floor(avail / rows)))
+  visibleRows.value = rows
+}
+
+// 交期预警：逾期最久的排前面（due_days 为负，越小越紧急）
+const overdueOrders = computed(() =>
+  orders.value
+    .filter((o) => o.warning_level === 'overdue')
+    .sort((a, b) => (a.due_days ?? 0) - (b.due_days ?? 0)),
+)
 
 const barMax = computed(() => {
   const max = Math.max(...(charts.value?.process_rank || []).map((p) => p.good_qty + p.bad_qty), 1)
@@ -130,6 +154,9 @@ function ensurePolling(on: boolean) {
 
 onMounted(() => {
   load()
+  requestAnimationFrame(measureList)
+  listRO = new ResizeObserver(() => measureList())
+  if (listBoxRef.value) listRO.observe(listBoxRef.value)
   closeWs = connectDashboardWS(
     () => load(),
     () => ensurePolling(true),
@@ -152,7 +179,7 @@ onMounted(() => {
     },
   )
   scrollTimer = window.setInterval(() => {
-    if (orders.value.length > visibleRows) {
+    if (orders.value.length > visibleRows.value) {
       scrollIdx.value += scrollStep
       if (scrollIdx.value >= orders.value.length) scrollIdx.value = 0
     }
@@ -160,6 +187,7 @@ onMounted(() => {
   const ci = window.setInterval(tick, 1000)
   document.addEventListener('fullscreenchange', onFSChange)
   onUnmounted(() => {
+    listRO?.disconnect()
     closeWs?.()
     if (dataTimer) clearInterval(dataTimer)
     if (scrollTimer) clearInterval(scrollTimer)
@@ -278,31 +306,33 @@ const ringCirc = 2 * Math.PI * ringR
           <span class="w-24 shrink-0 text-center">{{ t('dashboard.screen.progress') }}</span>
           <span class="flex-1 min-w-0">{{ t('dashboard.screen.progressBar') }}</span>
         </div>
-        <div
-          class="tv-list-viewport"
-          :style="{ height: `${Math.min(visibleRows, Math.max(1, orders.length || 1)) * rowH}px` }"
-        >
-          <div class="tv-list-body" :style="{ transform: `translateY(-${scrollIdx * rowH}px)`, transition: 'transform 0.6s ease' }">
-            <div
-              v-for="(o, i) in scrollOrders" :key="`${o.id}-${i}`"
-              class="tv-list-row"
-              :class="{ 'tv-row-overdue': o.warning_level === 'overdue', 'tv-row-warn': o.warning_level === 'warn' }"
-              :style="{ height: rowH + 'px' }"
-            >
-              <span class="w-36 shrink-0 truncate font-mono text-sm">{{ o.code }}</span>
-              <span class="w-16 shrink-0 text-center text-xs truncate">{{ o.customer?.name?.slice(0, 4) || '—' }}</span>
-              <span :class="['w-20 shrink-0 text-center text-xs', o.warning_level === 'overdue' ? 'text-red-400' : '']">
-                {{ dueLabel(o) }}
-              </span>
-              <span class="w-24 shrink-0 text-center font-mono text-sm">{{ o.done_qty }}/{{ o.total_qty }}</span>
-              <div class="flex-1 min-w-0 flex items-center gap-2">
-                <div class="tv-progress-bg flex-1">
-                  <div
-                    class="tv-progress-fill"
-                    :style="{ width: orderProgress(o) + '%', backgroundColor: barColor(o.warning_level) }"
-                  />
+        <div class="tv-list-box" ref="listBoxRef">
+          <div
+            class="tv-list-viewport"
+            :style="{ height: `${Math.min(visibleRows, Math.max(1, orders.length || 1)) * rowH}px` }"
+          >
+            <div class="tv-list-body" :style="{ transform: `translateY(-${scrollIdx * rowH}px)`, transition: 'transform 0.6s ease' }">
+              <div
+                v-for="(o, i) in scrollOrders" :key="`${o.id}-${i}`"
+                class="tv-list-row"
+                :class="{ 'tv-row-overdue': o.warning_level === 'overdue', 'tv-row-warn': o.warning_level === 'warn' }"
+                :style="{ height: rowH + 'px' }"
+              >
+                <span class="w-36 shrink-0 truncate font-mono text-sm">{{ o.code }}</span>
+                <span class="w-16 shrink-0 text-center text-xs truncate">{{ o.customer?.name?.slice(0, 4) || '—' }}</span>
+                <span :class="['w-20 shrink-0 text-center text-xs', o.warning_level === 'overdue' ? 'text-red-400' : '']">
+                  {{ dueLabel(o) }}
+                </span>
+                <span class="w-24 shrink-0 text-center font-mono text-sm">{{ o.done_qty }}/{{ o.total_qty }}</span>
+                <div class="flex-1 min-w-0 flex items-center gap-2">
+                  <div class="tv-progress-bg flex-1">
+                    <div
+                      class="tv-progress-fill"
+                      :style="{ width: orderProgress(o) + '%', backgroundColor: barColor(o.warning_level) }"
+                    />
+                  </div>
+                  <span class="text-xs w-10 text-right text-zinc-400">{{ orderProgress(o) }}%</span>
                 </div>
-                <span class="text-xs w-10 text-right text-zinc-400">{{ orderProgress(o) }}%</span>
               </div>
             </div>
           </div>
@@ -310,26 +340,41 @@ const ringCirc = 2 * Math.PI * ringR
         <div v-if="!orders.length" class="tv-empty">{{ t('dashboard.screen.noOrders') }}</div>
       </div>
 
-      <!-- 右侧：工序负荷排行 -->
-      <div class="tv-panel">
-        <div class="tv-panel-title">{{ t('dashboard.screen.processLoad') }} · {{ t('dashboard.screen.recent7Days') }}</div>
-        <div class="tv-list-header">
-          <span class="w-20 shrink-0">{{ t('dashboard.screen.process') }}</span>
-          <span class="flex-1 text-right">{{ t('dashboard.screen.output') }}</span>
-        </div>
-        <div class="space-y-2 mt-2">
-          <div v-for="p in (charts?.process_rank || []).slice(0, 8)" :key="p.process_id" class="flex items-center gap-2">
-            <span class="w-20 shrink-0 text-sm truncate">{{ p.process_name }}</span>
-            <div class="tv-progress-bg flex-1">
-              <div
-                class="tv-progress-fill"
-                :style="{ width: Math.max(3, ((p.good_qty + p.bad_qty) / barMax) * 100) + '%', backgroundColor: p.bad_qty > 0 ? '#f59e0b' : '#6366f1' }"
-              />
-            </div>
-            <span class="text-sm font-mono w-20 text-right">{{ p.good_qty }}</span>
-            <span v-if="p.bad_qty > 0" class="text-xs text-red-400 w-12 text-right">{{ p.bad_qty }}{{ t('dashboard.screen.defective') }}</span>
+      <!-- 右侧：工序负荷 + 交期预警（两段填满，消除半屏空白） -->
+      <div class="tv-side">
+        <div class="tv-panel">
+          <div class="tv-panel-title">{{ t('dashboard.screen.processLoad') }} · {{ t('dashboard.screen.recent7Days') }}</div>
+          <div class="tv-list-header">
+            <span class="w-20 shrink-0">{{ t('dashboard.screen.process') }}</span>
+            <span class="flex-1 text-right">{{ t('dashboard.screen.output') }}</span>
           </div>
-          <div v-if="!charts?.process_rank?.length" class="tv-empty">{{ t('dashboard.screen.noData') }}</div>
+          <div class="tv-process-list">
+            <div v-for="p in (charts?.process_rank || []).slice(0, 8)" :key="p.process_id" class="flex items-center gap-2">
+              <span class="w-20 shrink-0 text-sm truncate">{{ p.process_name }}</span>
+              <div class="tv-progress-bg flex-1">
+                <div
+                  class="tv-progress-fill"
+                  :style="{ width: Math.max(3, ((p.good_qty + p.bad_qty) / barMax) * 100) + '%', backgroundColor: p.bad_qty > 0 ? '#f59e0b' : '#6366f1' }"
+                />
+              </div>
+              <span class="text-sm font-mono w-20 text-right">{{ p.good_qty }}</span>
+              <span v-if="p.bad_qty > 0" class="text-xs text-red-400 w-12 text-right">{{ p.bad_qty }}{{ t('dashboard.screen.defective') }}</span>
+            </div>
+            <div v-if="!charts?.process_rank?.length" class="tv-empty">{{ t('dashboard.screen.noData') }}</div>
+          </div>
+        </div>
+
+        <div class="tv-panel">
+          <div class="tv-panel-title">{{ t('dashboard.screen.overdueOrders') }} · {{ t('dashboard.screen.total') }} {{ overdueOrders.length }} {{ t('dashboard.screen.ordersUnit') }}</div>
+          <div class="tv-overdue-list">
+            <div v-for="o in overdueOrders.slice(0, 6)" :key="o.id" class="tv-overdue-item">
+              <span class="tv-od-code">{{ o.code }}</span>
+              <span class="tv-od-cust">{{ o.customer?.name?.slice(0, 4) || '—' }}</span>
+              <span class="tv-od-days">{{ o.due_days != null ? -o.due_days : '—' }}{{ t('dashboard.screen.days') }}</span>
+              <span class="tv-od-qty">{{ o.done_qty }}/{{ o.total_qty }}</span>
+            </div>
+            <div v-if="!overdueOrders.length" class="tv-empty">{{ t('dashboard.screen.noOrders') }}</div>
+          </div>
         </div>
       </div>
     </section>
@@ -474,5 +519,43 @@ const ringCirc = 2 * Math.PI * ringR
 @keyframes scroll-left {
   0% { transform: translateX(100%); }
   100% { transform: translateX(-100%); }
+}
+
+/* ── 布局修复：面板不再溢出，列表按真实高度反算，右列两段填满 ── */
+.tv-panel { overflow: hidden; min-height: 0; }
+.tv-list-box { flex: 1; min-height: 0; overflow: hidden; }
+.tv-list-viewport { flex: none; }
+
+.tv-side { display: flex; flex-direction: column; gap: 0.8rem; min-height: 0; overflow: hidden; }
+.tv-side > .tv-panel { flex: 1; min-height: 0; }
+.tv-process-list {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column; justify-content: space-around;
+}
+.tv-overdue-list {
+  flex: 1; min-height: 0;
+  display: flex; flex-direction: column; justify-content: space-evenly;
+  overflow: hidden;
+}
+.tv-overdue-item {
+  display: flex; align-items: center; gap: 0.5rem;
+  padding: 0.3rem 0.5rem; border-radius: 6px;
+  background: rgba(239, 68, 68, 0.1);
+  border-left: 3px solid #ef4444;
+  font-size: 0.8rem;
+}
+.tv-od-code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: #fca5a5; width: 9.2rem; flex-shrink: 0;
+}
+.tv-od-cust {
+  color: #94a3b8; width: 4.6rem; flex-shrink: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tv-od-days { color: #ef4444; font-weight: 700; width: 4rem; flex-shrink: 0; }
+.tv-od-qty {
+  margin-left: auto;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  color: #cbd5e1;
 }
 </style>
