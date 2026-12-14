@@ -415,6 +415,28 @@ def working_tree_dirty() -> bool:
     return bool(res.stdout.strip())
 
 
+def is_docker() -> bool:
+    """是否跑在容器里。
+
+    容器内换版本只能换镜像：进程重启归 compose 管（没有 systemd / 宝塔守护），
+    代码写在镜像层，容器一重建就回到原样。在线升级在这里不是「难用」而是「白做」，
+    所以直接拒绝并给出正确做法，别让用户等一台跑到一半就丢结果的任务。
+    """
+    if Path("/.dockerenv").exists():
+        return True
+    return os.environ.get("CENKORMES_DEPLOY_MODE", "").strip().lower() == "docker"
+
+
+def _assert_not_container(action: str) -> None:
+    if not is_docker():
+        return
+    raise ValueError(
+        f"当前是 Docker 部署，不能在线{action}：代码在镜像里，写进容器的文件会随"
+        "容器重建丢失。请用镜像换版本——docker compose pull && docker compose up -d"
+        "（自建镜像则先 docker compose build 再 up -d）。"
+    )
+
+
 def _assert_clean_tree(action: str) -> None:
     """回滚用 checkout -f，会丢弃本地改动；升级 checkout 也可能把改动带进新版本。"""
     if working_tree_dirty():
@@ -452,6 +474,9 @@ def check_update() -> dict:
         "disk_free_gb": _disk_free_gb(),
         "working_tree_dirty": dirty,
         "upgrade_mode": mode,
+        "deploy_mode": "docker" if is_docker() else "host",
+        # 容器的界面只做「检查更新」提示，升级按钮要禁用：换版本得换镜像
+        "self_upgrade_supported": not is_docker(),
         "repo": REPO_SLUG if mode == "artifact" else None,
     }
 
@@ -615,7 +640,17 @@ def _release_lock(fd: int | None) -> None:
 
 
 def _current_git_ref() -> str | None:
-    res = _run_cmd(["git", "-C", str(ROOT), "rev-parse", "HEAD"], timeout=30)
+    """当前代码的来源 commit，取不到就留空。
+
+    这个值只写进任务记录用于人看；Docker 镜像里既没有 .git 也没有 git 可执行文件，
+    早期版本直接 subprocess 抛 FileNotFoundError，把「立即升级」变成 500「服务器错误」。
+    """
+    if not (ROOT / ".git").exists():
+        return None
+    try:
+        res = _run_cmd(["git", "-C", str(ROOT), "rev-parse", "HEAD"], timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
     return res.stdout.strip() if res.returncode == 0 else None
 
 
@@ -636,6 +671,7 @@ def create_job(db, action: str, to_version: str, operator_id: int | None = None)
     to_version = (to_version or "").strip()
     if not VERSION_RE.match(to_version):
         raise ValueError("版本号格式不合法，应形如 v2.2.1")
+    _assert_not_container("升级")
     mode = upgrade_mode()
     if mode == "git":
         # git 模式靠 checkout 换代码，本地改动会被带进新版本
@@ -2385,6 +2421,7 @@ def _wait_healthy(expected: str, seconds: int) -> tuple[bool, str | None]:
 
 def rollback_job(db, job_id: int, restore_db: bool = False, skip_frontend: bool = False) -> UpgradeJob:
     """基于某个已执行任务的回滚点，新建一个 rollback 任务并异步执行。"""
+    _assert_not_container("回滚")
     src = db.get(UpgradeJob, job_id)
     if src is None:
         raise ValueError("任务不存在")
