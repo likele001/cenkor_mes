@@ -12,6 +12,9 @@
  *   node scripts/lint-extensions.mjs --json            # 机器可读
  *   node scripts/lint-extensions.mjs --rule row-actions
  *   node scripts/lint-extensions.mjs --include-untracked  # 连未被 git 跟踪的商用扩展一起扫
+ *   node scripts/lint-extensions.mjs --dir <包根> --use-baseline [--json]  # 发布闸门：只拦新增
+ *   node scripts/lint-extensions.mjs --downgrade style-literal=warn      # 把某规则降级/升级
+ *   node scripts/lint-extensions.mjs --baseline-file <path>             # 用指定基线（商用侧独立一份）
  *
  * 设计取舍：
  * 72 个扩展存在大量历史债，全量报错没人会用。所以走基线豁免 —— 当前状态存成
@@ -35,7 +38,11 @@ const argv = process.argv.slice(2)
 const dirIdx = argv.indexOf('--dir')
 const CUSTOM_DIR = dirIdx >= 0 ? argv[dirIdx + 1] : null
 const EXT_DIR = CUSTOM_DIR ? path.resolve(CUSTOM_DIR) : path.resolve(ROOT, '../backend/extensions')
-const BASELINE_FILE = path.join(HERE, 'lint-extensions.baseline.json')
+// 基线默认跟脚本走（开源仓）。商用扩展要单独指定，否则指纹会把商用包名写进开源仓库。
+const baselineIdx = argv.indexOf('--baseline-file')
+const BASELINE_FILE = baselineIdx >= 0
+  ? path.resolve(argv[baselineIdx + 1])
+  : path.join(HERE, 'lint-extensions.baseline.json')
 const ruleFilter = (() => {
   const i = argv.indexOf('--rule')
   return i >= 0 ? argv[i + 1] : null
@@ -48,6 +55,21 @@ const OPT = {
   // 商用扩展装在 backend/extensions/（.gitignore 内），基线里不可能有它们的指纹。
   // 默认跳过，否则商用机每次发版都会被自己装的扩展拦住；要审时显式打开。
   includeUntracked: argv.includes('--include-untracked'),
+  // --dir 默认不套基线（脚手架自检要把问题全暴露）；发布闸门反过来，
+  // 只拦这一版新写出来的，老写法按基线豁免，否则存量包全部无法重发。
+  useBaseline: argv.includes('--use-baseline'),
+  // 发布闸门：样式类规则在统一之前不能拦发版，功能性问题必须继续 BLOCK。
+  downgrade: (() => {
+    const out = {}
+    for (let i = 0; i < argv.length; i++) {
+      if (argv[i] !== '--downgrade') continue
+      for (const kv of String(argv[i + 1] || '').split(',')) {
+        const [k, v] = kv.split('=')
+        if (k && (v === 'warn' || v === 'error')) out[k] = v
+      }
+    }
+    return out
+  })(),
 }
 
 /* ── 视觉基元特征串：出现在 style 里且同一行没有 tokens. 就算手写 ── */
@@ -150,6 +172,13 @@ function listPlugins() {
   const single = path.join(EXT_DIR, 'frontend', 'plugin.js')
   if (existsSync(single)) {
     return [{ key: path.basename(EXT_DIR), file: single }]
+  }
+  if (CUSTOM_DIR) {
+    // 传错路径时（该传包根、却传了 frontend/）原来会扫到 0 个、报「通过」，
+    // 闸门等于不存在。宁可直接失败。
+    console.error(`--dir 下没有 frontend/plugin.js：${EXT_DIR}`)
+    console.error('提示：--dir 要传扩展包根目录（其下有 frontend/plugin.js），不是 frontend 目录')
+    process.exit(2)
   }
   for (const name of readdirSync(EXT_DIR).sort()) {
     if (name.startsWith('.') || name.includes('.bak')) continue
@@ -285,8 +314,13 @@ const plugins = listPlugins()
 const all = []
 for (const p of plugins) all.push(...scanFile(p))
 
+// 规则降级（只给发布闸门用；CI 不传则原样）
+if (Object.keys(OPT.downgrade).length) {
+  for (const v of all) if (OPT.downgrade[v.rule]) v.level = OPT.downgrade[v.rule]
+}
+
 const baseline = loadBaseline()
-const knownSet = new Set(CUSTOM_DIR ? [] : baseline.known)
+const knownSet = new Set(CUSTOM_DIR && !OPT.useBaseline ? [] : baseline.known)
 
 if (OPT.update) {
   const known = [...new Set(all.map((v) => v.fp))].sort()
@@ -304,11 +338,16 @@ const stale = all.filter((v) => knownSet.has(v.fp))
 const ruleMeta = {}
 for (const r of [...LINE_RULES, ...FILE_RULES]) ruleMeta[r.id] = r
 ruleMeta.syntax = { id: 'syntax', level: 'error', title: 'plugin.js 语法不通过 node --check', hint: '' }
+// 输出徽标与最终退出码都看 level，降级后要同步元数据
+for (const [k, lv] of Object.entries(OPT.downgrade)) {
+  if (ruleMeta[k]) ruleMeta[k] = { ...ruleMeta[k], level: lv }
+}
 
 if (OPT.json) {
   console.log(JSON.stringify({
     scanned: plugins.length,
-    fresh: fresh.map(({ fp, ...rest }) => rest),
+    // 带 fp：pack.py 要拿它聚合商用基线（指纹不可逆，不含源码原文）
+    fresh,
     staleCount: stale.length,
     byRule: Object.fromEntries(
       Object.keys(ruleMeta).map((id) => [id, fresh.filter((v) => v.rule === id).length]),
@@ -366,10 +405,13 @@ if (OPT.json) {
   }
 
   console.log('')
+  const errCount = fresh.filter((v) => v.level === 'error').length
   if (fresh.length === 0) {
     console.log(`通过：无新增违规（历史债 ${stale.length} 项已豁免）`)
+  } else if (errCount === 0) {
+    console.log(`通过：${fresh.length} 项 warn 级提醒，不阻断（历史债 ${stale.length} 项已豁免）`)
   } else {
-    console.log(`未通过：${fresh.length} 项新增违规（其中 error ${fresh.filter((v) => v.level === 'error').length} 项）`)
+    console.log(`未通过：${errCount} 项 error、${fresh.length - errCount} 项 warn（历史债 ${stale.length} 项已豁免）`)
   }
   console.log('')
 }
