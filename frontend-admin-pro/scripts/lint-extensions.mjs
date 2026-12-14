@@ -11,6 +11,7 @@
  *   node scripts/lint-extensions.mjs --update-baseline # 把当前全部违规存为基线
  *   node scripts/lint-extensions.mjs --json            # 机器可读
  *   node scripts/lint-extensions.mjs --rule row-actions
+ *   node scripts/lint-extensions.mjs --include-untracked  # 连未被 git 跟踪的商用扩展一起扫
  *
  * 设计取舍：
  * 72 个扩展存在大量历史债，全量报错没人会用。所以走基线豁免 —— 当前状态存成
@@ -44,6 +45,9 @@ const OPT = {
   update: argv.includes('--update-baseline'),
   json: argv.includes('--json'),
   quiet: argv.includes('--quiet'),
+  // 商用扩展装在 backend/extensions/（.gitignore 内），基线里不可能有它们的指纹。
+  // 默认跳过，否则商用机每次发版都会被自己装的扩展拦住；要审时显式打开。
+  includeUntracked: argv.includes('--include-untracked'),
 }
 
 /* ── 视觉基元特征串：出现在 style 里且同一行没有 tokens. 就算手写 ── */
@@ -106,6 +110,28 @@ const FILE_RULES = [
 
 /* ────────────────────────────── 扫描 ────────────────────────────── */
 
+/** 这套目录能不能问 git；问不到就退回旧行为（全部检查），别静默放过 */
+const GIT_READY = (() => {
+  try {
+    execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { cwd: ROOT, stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+})()
+
+function isTrackedByGit(file) {
+  try {
+    execFileSync('git', ['ls-files', '--error-unmatch', '--', file], { cwd: ROOT, stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** 被跳过的扩展（未纳入版本管理） */
+const skippedPlugins = []
+
 function listPlugins() {
   const out = []
   if (!existsSync(EXT_DIR)) {
@@ -128,7 +154,12 @@ function listPlugins() {
   for (const name of readdirSync(EXT_DIR).sort()) {
     if (name.startsWith('.') || name.includes('.bak')) continue
     const p = path.join(EXT_DIR, name, 'frontend', 'plugin.js')
-    if (existsSync(p)) out.push({ key: name, file: p })
+    if (!existsSync(p)) continue
+    if (GIT_READY && !OPT.includeUntracked && !isTrackedByGit(p)) {
+      skippedPlugins.push(name)
+      continue
+    }
+    out.push({ key: name, file: p })
   }
   return out
 }
@@ -295,6 +326,12 @@ if (OPT.json) {
 
   console.log('')
   console.log('cenkormes 扩展前端 lint')
+  if (skippedPlugins.length) {
+    console.log(
+      `跳过 ${skippedPlugins.length} 个未纳入版本管理的扩展（${skippedPlugins.slice(0, 6).join(', ')}${skippedPlugins.length > 6 ? ' …' : ''}）`
+    )
+    console.log('  这些扩展装在 backend/extensions/（.gitignore 内），基线无法收录；要一起审加 --include-untracked')
+  }
   console.log(`扫描 ${plugins.length} 个 plugin.js · 规则 ${Object.keys(ruleMeta).length} 条 · ${new Date().toISOString().slice(0, 19).replace('T', ' ')}`)
   console.log('')
   for (const r of byRule) {
