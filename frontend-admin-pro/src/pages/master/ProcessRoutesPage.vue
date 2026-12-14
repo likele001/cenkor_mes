@@ -119,29 +119,61 @@
         </el-row>
 
         <el-form-item :label="t('master.processRoutes.steps')" prop="steps">
-          <div class="w-full">
-            <div class="flex justify-end mb-2">
-              <el-button size="small" @click="addStep">{{ t('master.processRoutes.addStep') }}</el-button>
+          <div class="route-designer">
+            <div class="route-designer__bar">
+              <span class="route-designer__hint">
+                <el-icon><Rank /></el-icon>
+                {{ t('master.processRoutes.dragHint') }}
+              </span>
+              <el-button size="small" type="primary" plain :icon="Plus" @click="addStep">
+                {{ t('master.processRoutes.addStep') }}
+              </el-button>
             </div>
-            <el-table :data="dlg.form.steps" border>
-              <el-table-column :label="t('master.processRoutes.seq')" width="140">
-                <template #default="{ row }">
-                  <el-input-number v-model="row.seq" :min="1" :controls="false" />
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('master.processRoutes.process')">
-                <template #default="{ row }">
-                  <el-select v-model="row.process_id" filterable style="width: 100%">
+
+            <div class="route-designer__flow">
+              <template v-for="(step, idx) in dlg.form.steps" :key="step.uid">
+                <div
+                  class="route-step"
+                  :class="{ 'is-dragging': dragIndex === idx, 'is-over': overIndex === idx && dragIndex !== idx }"
+                  @dragover.prevent="onDragOver(idx)"
+                  @dragleave="onDragLeave(idx)"
+                  @drop.prevent="onDrop(idx)"
+                >
+                  <div
+                    class="route-step__handle"
+                    draggable="true"
+                    :title="t('master.processRoutes.dragHint')"
+                    @dragstart="onDragStart(idx, $event)"
+                    @dragend="onDragEnd"
+                  >
+                    <el-icon><Rank /></el-icon>
+                  </div>
+                  <span class="route-step__seq">{{ idx + 1 }}</span>
+                  <el-select
+                    v-model="step.process_id"
+                    filterable
+                    class="route-step__select"
+                    :placeholder="t('master.processRoutes.pleaseSelectStepProcess')"
+                  >
                     <el-option v-for="p in processes" :key="p.id" :label="processOptionLabel(p)" :value="p.id" />
                   </el-select>
-                </template>
-              </el-table-column>
-              <el-table-column :label="t('master.processRoutes.operation')" width="120">
-                <template #default="{ $index }">
-                  <el-button size="small" type="danger" @click="removeStep($index)">{{ t('master.processRoutes.delete') }}</el-button>
-                </template>
-              </el-table-column>
-            </el-table>
+                  <el-button
+                    link
+                    type="danger"
+                    :icon="Delete"
+                    :title="t('master.processRoutes.delete')"
+                    @click="removeStep(idx)"
+                  />
+                </div>
+                <div v-if="idx < dlg.form.steps.length - 1" class="route-step__arrow">
+                  <el-icon><Bottom /></el-icon>
+                </div>
+              </template>
+
+              <div v-if="!dlg.form.steps.length" class="route-designer__empty">
+                {{ t('master.processRoutes.noData') }}
+              </div>
+            </div>
           </div>
         </el-form-item>
       </el-form>
@@ -158,13 +190,20 @@
 import { useI18n } from 'vue-i18n'
 import AdminPage from '@/components/admin/AdminPage.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
+import { Bottom, Delete, Plus, Rank } from '@element-plus/icons-vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { masterApi, type ProcessOut, type ProcessRouteOut, type ProductOut } from '@/api/master'
 import { processOptionLabel, productOptionLabel } from '@/utils/display'
 
 const { t } = useI18n()
 
-type StepIn = { seq: number; process_id: number | null }
+type StepIn = { uid: number; seq: number; process_id: number | null }
+
+let stepSeed = 0
+function newStep(seq: number, process_id: number | null = null): StepIn {
+  stepSeed += 1
+  return { uid: stepSeed, seq, process_id }
+}
 
 const loading = ref(false)
 const items = ref<ProcessRouteOut[]>([])
@@ -183,6 +222,9 @@ const dlg = reactive({
 })
 
 const formRef = ref<FormInstance>()
+
+const dragIndex = ref<number | null>(null)
+const overIndex = ref<number | null>(null)
 
 const rules: FormRules = {
   product_id: [{ required: true, message: t('master.processRoutes.pleaseSelectProduct'), trigger: 'change' }],
@@ -244,7 +286,7 @@ function onPageChange(p: number) {
 
 function openCreate() {
   dlg.id = null
-  dlg.form = { product_id: query.product_id, name: '', is_default: false, is_active: true, steps: [{ seq: 1, process_id: null }] }
+  dlg.form = { product_id: query.product_id, name: '', is_default: false, is_active: true, steps: [newStep(1)] }
   dlg.open = true
 }
 
@@ -255,20 +297,67 @@ function openEdit(row: ProcessRouteOut) {
     name: row.name,
     is_default: row.is_default,
     is_active: row.is_active,
-    steps: (row.steps || []).map((s) => ({ seq: s.seq, process_id: s.process_id })),
+    steps: (row.steps || [])
+      .map((s) => newStep(s.seq, s.process_id))
+      .sort((a, b) => a.seq - b.seq),
   }
-  if (dlg.form.steps.length === 0) dlg.form.steps = [{ seq: 1, process_id: null }]
+  if (dlg.form.steps.length === 0) dlg.form.steps = [newStep(1)]
+  renumber()
   dlg.open = true
 }
 
+function renumber() {
+  dlg.form.steps.forEach((s, i) => {
+    s.seq = i + 1
+  })
+}
+
 function addStep() {
-  const seqs = dlg.form.steps.map((x) => x.seq).sort((a, b) => a - b)
-  const nextSeq = ((seqs.length ? seqs[seqs.length - 1] : 0) || 0) + 1
-  dlg.form.steps.push({ seq: nextSeq, process_id: null })
+  dlg.form.steps.push(newStep(dlg.form.steps.length + 1))
+  formRef.value?.clearValidate('steps')
 }
 
 function removeStep(idx: number) {
   dlg.form.steps.splice(idx, 1)
+  renumber()
+  formRef.value?.clearValidate('steps')
+}
+
+function onDragStart(idx: number, e: DragEvent) {
+  dragIndex.value = idx
+  overIndex.value = idx
+  const handle = e.currentTarget as HTMLElement | null
+  const card = handle?.closest('.route-step') as HTMLElement | null
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', String(idx))
+    if (card) e.dataTransfer.setDragImage(card, 24, 20)
+  }
+}
+
+function onDragOver(idx: number) {
+  if (dragIndex.value === null) return
+  overIndex.value = idx
+}
+
+function onDragLeave(idx: number) {
+  if (overIndex.value === idx) overIndex.value = null
+}
+
+function onDragEnd() {
+  dragIndex.value = null
+  overIndex.value = null
+}
+
+function onDrop(idx: number) {
+  const from = dragIndex.value
+  onDragEnd()
+  if (from === null || from === idx) return
+  const list = dlg.form.steps
+  const [moved] = list.splice(from, 1)
+  list.splice(idx, 0, moved)
+  renumber()
+  formRef.value?.clearValidate('steps')
 }
 
 async function onSave() {
@@ -302,3 +391,102 @@ onMounted(async () => {
   await reload(true)
 })
 </script>
+
+<style scoped>
+.route-designer {
+  width: 100%;
+}
+
+.route-designer__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.route-designer__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.route-designer__flow {
+  display: flex;
+  flex-direction: column;
+}
+
+.route-designer__empty {
+  padding: 18px 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+}
+
+.route-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--el-border-color);
+  border-radius: 8px;
+  background: var(--el-fill-color-blank);
+  transition: border-color 0.15s, box-shadow 0.15s, background-color 0.15s;
+}
+
+.route-step:hover {
+  border-color: var(--el-color-primary-light-5);
+}
+
+.route-step.is-dragging {
+  opacity: 0.4;
+  border-style: dashed;
+}
+
+.route-step.is-over {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  box-shadow: 0 0 0 2px var(--el-color-primary-light-7);
+}
+
+.route-step__handle {
+  display: inline-flex;
+  align-items: center;
+  color: var(--el-text-color-placeholder);
+  cursor: grab;
+  user-select: none;
+  flex: none;
+}
+
+.route-step__handle:active {
+  cursor: grabbing;
+}
+
+.route-step__seq {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  flex: none;
+}
+
+.route-step__select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.route-step__arrow {
+  display: flex;
+  justify-content: center;
+  padding: 2px 0;
+  color: var(--el-text-color-placeholder);
+}
+</style>

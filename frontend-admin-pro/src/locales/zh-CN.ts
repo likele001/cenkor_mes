@@ -763,6 +763,7 @@ export default {
       stepSeqGtZero: '步骤序号必须大于0',
       stepSeqNoDuplicate: '步骤序号不能重复',
       pleaseSelectStepProcess: '请选择步骤工序',
+      dragHint: '拖动左侧手柄调整工序顺序，序号自动重排',
     },
     processPrices: {
       disabled: '已停用',

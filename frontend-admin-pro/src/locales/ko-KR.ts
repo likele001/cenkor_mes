@@ -2811,6 +2811,7 @@ export default {
       "stepSeqGtZero": "단계 순번은 0보다 커야 함",
       "stepSeqNoDuplicate": "단계 순번 중복 불가",
       "pleaseSelectStepProcess": "단계 공정을 선택하세요",
+      "dragHint": "왼쪽 핸들을 드래그하여 공정 순서를 조정하면 번호가 자동으로 다시 매겨집니다",
       "pleaseInputName": "이름을 입력하세요",
       "atLeastOneStep": "최소 하나의 단계를 설정하세요"
     },

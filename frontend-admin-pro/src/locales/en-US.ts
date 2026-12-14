@@ -715,7 +715,8 @@ export default {
       "atLeastOneStep": "Please configure at least one step",
       "stepSeqGtZero": "Step sequence must be greater than 0",
       "stepSeqNoDuplicate": "Step sequences must not be duplicated",
-      "pleaseSelectStepProcess": "Please select a process for the step"
+      "pleaseSelectStepProcess": "Please select a process for the step",
+      "dragHint": "Drag the handle on the left to reorder steps; sequence numbers update automatically",
     },
     "processPrices": {
       "disabled": "Disabled",
