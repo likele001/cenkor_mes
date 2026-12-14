@@ -189,3 +189,11 @@ from app.models.purchase import PurchaseOrder, PurchaseOrderItem
 # finance（客户对账单/总账）为独立业务域，需注册进 metadata
 from app.models.finance import Statement, StatementItem
 from app.models.statement_payment import StatementPayment
+# 以下模块的类被 relationship("X") 以字符串引用。不 import 时，只加载 models 包的
+# 入口（celery beat、运维脚本、alembic）在配置 mapper 时会抛
+#   InvalidRequestError: expression 'Shipment' failed to locate a name
+# backend 因为 api 路由先 import 了这些模块才没暴露，属于「换个入口就炸」的隐性缺陷。
+from app.models.shipment import Shipment, ShipmentItem, AfterSale
+from app.models.mold import Mold, MoldMaintenanceLog, MoldProcessBinding
+from app.models.quotation import Quotation, QuotationItem
+from app.models.spc import SpcChart, SpcSample
