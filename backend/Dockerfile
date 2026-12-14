@@ -23,6 +23,10 @@ RUN pip install --upgrade pip --index-url ${PIP_INDEX_URL} \
     && pip install --no-cache-dir -r requirements.txt --index-url ${PIP_INDEX_URL}
 
 COPY backend/ .
+# 版本号文件在仓库根。app/main.py 用 Path(__file__).parents[2] / "VERSION" 定位，
+# 容器里 __file__=/app/app/main.py，parents[2] 是 /，所以必须放到 /VERSION，
+# 否则 /api/health 返回 build/version=unknown，运维无法核对线上版本。
+COPY VERSION /VERSION
 
 RUN mkdir -p /app/data/storage
 

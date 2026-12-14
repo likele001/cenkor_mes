@@ -12,10 +12,22 @@
 # ---- 阶段一：依赖安装与生产构建 ----
 FROM node:20-alpine AS build
 ARG FRONTEND
+
+# Node 堆上限：容器内 Node 会按可见内存推算默认值（2 GB 机器约 1.5 GB），
+# vue-tsc + vite build 会直接撞上限并以 SIGABRT 退出（exit code 134，
+# 日志 FATAL ERROR: Reached heap limit）。显式给默认值后，低配机器配合 swap
+# 即可完成构建；内存充裕的机器不受影响（上限更高不会更慢）。
+ARG NODE_OPTIONS=--max-old-space-size=2048
+ENV NODE_OPTIONS=${NODE_OPTIONS}
+
+# npm 源：国内构建可传 --build-arg NPM_REGISTRY=https://registry.npmmirror.com
+# 留空则用官方源（海外 / 香港机器无需换源）。
+ARG NPM_REGISTRY=
 WORKDIR /app
 
 COPY ${FRONTEND}/package.json ${FRONTEND}/package-lock.json ./
-RUN npm ci --prefer-offline --no-audit --no-fund
+RUN if [ -n "${NPM_REGISTRY}" ]; then npm config set registry "${NPM_REGISTRY}"; fi \
+    && npm ci --prefer-offline --no-audit --no-fund
 
 COPY ${FRONTEND}/ ./
 

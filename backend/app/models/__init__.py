@@ -191,3 +191,38 @@ from app.models.purchase import PurchaseOrder, PurchaseOrderItem
 # finance（客户对账单/总账）为独立业务域，需注册进 metadata
 from app.models.finance import Statement, StatementItem
 from app.models.statement_payment import StatementPayment
+# 以下模块的类被 relationship("X") 以字符串引用。不 import 时，只加载 models 包的
+# 入口（celery beat、运维脚本、alembic）在配置 mapper 时会抛
+#   InvalidRequestError: expression 'Shipment' failed to locate a name
+# backend 因为 api 路由先 import 了这些模块才没暴露，属于「换个入口就炸」的隐性缺陷。
+from app.models.shipment import Shipment, ShipmentItem, AfterSale
+from app.models.mold import Mold, MoldMaintenanceLog, MoldProcessBinding
+from app.models.quotation import Quotation, QuotationItem
+from app.models.spc import SpcChart, SpcSample
+
+# 下面两个模块不在本包里（crm_adapter 是集成层），必须显式导入：
+# 不导入时 create_all 不会建它们的表，而迁移链 0013 / 0029 会建 ——
+# 于是「DB_AUTO_CREATE 建的库」和「alembic 建的库」表集合不一致。
+from app.models.wechat_mp_push_log import WechatMpPushLog  # noqa: F401
+from app.integration.crm_adapter.models import (  # noqa: F401
+    CrmAdapterConfig,
+    CrmInboundOrder,
+    CrmProductMap,
+)
+
+# ── 兜底：把本包下所有模型模块都导一遍 ──────────────────────────────────
+# 上面的显式导入是主清单，但漏一条就意味着该表进不了 Base.metadata：
+# DB_AUTO_CREATE（create_all）不建它，迁移链却会建 —— 这正是
+# 「create_all 建的库 140 张、alembic 建的库 151 张」的根因
+# （automation_logs / cron_jobs / platform_settings 等 11 张只在迁移里）。
+# 改成自遍历后，新增模型文件不必记得回来加一行。
+# 位置必须在文件末尾：前面的显式导入先建立 app.models.base 等基础符号，
+# 子模块运行时依赖它们。
+import importlib as _importlib
+import pkgutil as _pkgutil
+
+for _mod in _pkgutil.iter_modules(__path__):
+    if _mod.name.startswith("_"):
+        continue
+    _importlib.import_module(f"{__name__}.{_mod.name}")
+del _mod, _pkgutil, _importlib

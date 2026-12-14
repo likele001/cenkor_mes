@@ -41,6 +41,16 @@ fail() { printf '  \033[31mFAIL\033[0m  %s\n' "$*"; fails=$((fails + 1)); }
 skip() { printf '  \033[33mSKIP\033[0m  %s\n' "$*"; skips=$((skips + 1)); }
 warn() { printf '  \033[33mWARN\033[0m  %s\n' "$*"; warns=$((warns + 1)); }
 
+# 部署形态：容器里既没有 systemctl、也没有 backend/.env，按裸装判据检查会得到
+# 一串假 FAIL（v2.3.9 实测：Docker 部署跑本脚本恒报「缺少 backend/.env」）。
+# 只认同名 compose 项目的 backend 容器，避免把机器上别的项目容器误判成本服务。
+IN_DOCKER=0
+BACKEND_CT=""
+if command -v docker >/dev/null 2>&1; then
+    BACKEND_CT="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -E '^cenkor_mes-backend-1$' | head -n 1 || true)"
+    if [ -n "${BACKEND_CT}" ]; then IN_DOCKER=1; fi
+fi
+
 # 找出「服务正在用的解释器」。
 # 为什么不能只挑第一个存在的路径：项目里很容易残留一个残缺的 backend/venv
 # （本机实测就缺 httpx，import 就炸），挑错了会得出「无法读取迁移版本」这种
@@ -125,7 +135,23 @@ elif [ ! -d "${BACKEND}/alembic" ]; then
 else
     py="$(detect_python || true)"
 
-    if [ -z "${py}" ]; then
+    if [ -z "${py}" ] && [ "${IN_DOCKER}" = "1" ]; then
+        # Docker 部署：宿主机没有项目解释器，迁移版本只能在容器里读。
+        # alembic 的日志全部走 stderr、revision 行走 stdout，必须分开取，
+        # 合流后 tail 出来的是 INFO 行（本机实测踩过）。
+        cur="$(docker exec -w /app "${BACKEND_CT}" python -m alembic current 2>/dev/null | tail -n 1 | awk '{print $1}')"
+        head_rev="$(docker exec -w /app "${BACKEND_CT}" python -m alembic heads 2>/dev/null | tail -n 1 | awk '{print $1}')"
+        auto_create="$(docker exec "${BACKEND_CT}" sh -c 'printf %s "${DB_AUTO_CREATE:-}"' 2>/dev/null || true)"
+        if [ -z "${cur}" ] && [ "${auto_create}" = "true" ]; then
+            skip "库由 DB_AUTO_CREATE 直接建表，未纳入 alembic 版本管理（alembic current 为空）"
+        elif [ -z "${cur}" ] || [ -z "${head_rev}" ]; then
+            skip "无法读取迁移版本（数据库未初始化时可忽略）"
+        elif [ "${cur}" = "${head_rev}" ]; then
+            pass "迁移版本已到 head（${cur}，读自容器 ${BACKEND_CT}）"
+        else
+            fail "迁移未到 head：当前 ${cur}，最新 ${head_rev}——请在容器内执行 alembic upgrade head"
+        fi
+    elif [ -z "${py}" ]; then
         skip "找不到可用的 python 解释器（可用 CENKORMES_PYTHON 指定）"
     else
         cd "${BACKEND}" || exit 1
@@ -145,6 +171,14 @@ fi
 
 # ── 3. 存储可写 ────────────────────────────────────────────────────────
 echo "[3/6] 存储可写性"
+if [ "${IN_DOCKER}" = "1" ]; then
+    # 容器数据在 volume（/app/data），检查宿主机目录等于没检
+    if docker exec "${BACKEND_CT}" sh -c 'touch /app/data/storage/.write_probe && rm -f /app/data/storage/.write_probe' 2>/dev/null; then
+        pass "容器内上传目录可写（${BACKEND_CT}:/app/data/storage）"
+    else
+        fail "容器内 /app/data/storage 不可写——上传会失败，检查 volume 属主"
+    fi
+else
 storage_dir="${BACKEND}/data/storage"
 if [ ! -d "${storage_dir}" ]; then
     mkdir -p "${storage_dir}" 2>/dev/null
@@ -157,11 +191,31 @@ else
     # 用了云存储时本机不需要可写，这种情况不该判失败
     fail "存储目录不可写（${storage_dir}）——本地驱动会导致上传失败；若已切云存储可忽略"
 fi
+fi
 
 # ── 4. Celery / Beat ──────────────────────────────────────────────────
 echo "[4/6] 异步任务进程"
 if [ "${SKIP_CELERY:-0}" = "1" ]; then
     skip "按 SKIP_CELERY=1 跳过"
+elif [ "${IN_DOCKER}" = "1" ]; then
+    # compose 托管：按容器名判断。未叠加 docker-compose.celery.yml 时容器不存在，
+    # 这是「没启用」而不是「坏了」——但必须提示后果，否则定时任务静默不跑没人发现。
+    for svc in celery-worker celery-beat; do
+        ct="$(docker ps --format '{{.Names}}' 2>/dev/null | grep -E "^cenkor_mes-${svc}-1$" | head -n 1 || true)"
+        if [ -z "${ct}" ]; then
+            skip "${svc} 容器未运行（未叠加 docker-compose.celery.yml 时属正常，但定时任务与异步导出不会执行）"
+        elif [ "${svc}" = "celery-worker" ]; then
+            if docker exec "${ct}" celery -A app.celery_app inspect ping 2>/dev/null | grep -c pong >/dev/null; then
+                pass "${svc} 运行中且响应 ping（${ct}）"
+            else
+                fail "${svc} 容器在跑但无响应——任务不会被消费"
+            fi
+        elif docker logs --tail 60 "${ct}" 2>&1 | grep -c "beat: Starting" >/dev/null; then
+            pass "${svc} 运行中且调度器已加载（${ct}）"
+        else
+            fail "${svc} 容器在跑但调度器未启动"
+        fi
+    done
 elif ! command -v systemctl >/dev/null 2>&1; then
     skip "容器环境无 systemctl（Docker 部署由 compose 托管，属正常）"
 else
@@ -182,14 +236,27 @@ fi
 
 # ── 5. 关键配置 ────────────────────────────────────────────────────────
 echo "[5/6] 关键配置"
-if [ ! -f "${ENV_FILE}" ]; then
-    fail "缺少 backend/.env——服务会退回默认配置（含默认密钥，生产会被拒绝启动）"
+# 配置来源随部署形态变：裸装读 backend/.env，Docker 读容器环境变量（compose 注入）。
+# 只看 backend/.env 会在 Docker 部署下恒判 FAIL，而实际服务读的是 compose 的 environment。
+if [ -f "${ENV_FILE}" ]; then
+    ENV_TEXT="$(cat "${ENV_FILE}")"
+    ENV_SRC="backend/.env"
+elif [ "${IN_DOCKER}" = "1" ]; then
+    ENV_TEXT="$(docker exec "${BACKEND_CT}" env 2>/dev/null | grep -E '^[A-Z][A-Z0-9_]*=' || true)"
+    ENV_SRC="容器 ${BACKEND_CT} 环境变量（compose 注入）"
 else
-    pass "backend/.env 存在"
+    ENV_TEXT=""
+    ENV_SRC=""
+fi
 
-    secret_line="$(grep -E '^[[:space:]]*JWT_SECRET[[:space:]]*=' "${ENV_FILE}" | tail -n 1 || true)"
+if [ -z "${ENV_TEXT}" ]; then
+    fail "缺少 backend/.env 且未识别到服务容器——服务会退回默认配置（含默认密钥，生产会被拒绝启动）"
+else
+    pass "配置来源：${ENV_SRC}"
+
+    secret_line="$(printf '%s\n' "${ENV_TEXT}" | grep -E '^[[:space:]]*JWT_SECRET[[:space:]]*=' | tail -n 1 || true)"
     secret_val="$(printf '%s' "${secret_line}" | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*#.*$//' | tr -d "\"'")"
-    app_env="$(grep -E '^[[:space:]]*APP_ENV[[:space:]]*=' "${ENV_FILE}" | tail -n 1 | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*#.*$//' | tr -d "\"'" || true)"
+    app_env="$(printf '%s\n' "${ENV_TEXT}" | grep -E '^[[:space:]]*APP_ENV[[:space:]]*=' | tail -n 1 | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*#.*$//' | tr -d "\"'" || true)"
 
     case "${secret_val}" in
         ""|change_me*|MUST_CHANGE_ME*|change_me_to_a_long*)
@@ -221,6 +288,14 @@ else
         warn "APP_ENV=${app_env}（非 prod）——若不是本机开发环境，建议改为 prod"
     else
         fail "backend/.env 未设置 APP_ENV（默认按 dev 处理）"
+    fi
+
+    if [ "${IN_DOCKER}" = "1" ] && [ "${app_env}" = "prod" ]; then
+        if printf '%s\n' "${ENV_TEXT}" | grep -qE '^ADMIN_INIT_PASSWORD=.+'; then
+            pass "ADMIN_INIT_PASSWORD 已设置（prod 下首个管理员由它创建）"
+        else
+            warn "容器未设置 ADMIN_INIT_PASSWORD——prod 环境不会创建管理员，登录会报「账号或密码错误」"
+        fi
     fi
 fi
 

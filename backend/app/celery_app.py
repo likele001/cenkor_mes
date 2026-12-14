@@ -9,6 +9,14 @@ from kombu import Queue
 
 from app.core.config import settings
 
+# 统一注册全部 ORM 模型（import 副作用，不做符号引用）。
+# beat 的 DatabaseScheduler 只 import app.models.cron_job 一个模块，若模型间
+# relationship("Shipment") 之类的字符串目标尚未注册，配置 mapper 时会抛
+#   InvalidRequestError: expression 'Shipment' failed to locate a name
+# backend 因为 api 路由先 import 了这些模块才没暴露。放在 celery 入口可让
+# worker / beat / 任何 -A app.celery_app 的进程都拿到完整 registry。
+from app import models  # noqa: F401,E402
+
 logger = logging.getLogger(__name__)
 
 

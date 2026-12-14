@@ -7,7 +7,7 @@ import sqlalchemy as sa
 
 
 revision = '0004_erp_modules'
-down_revision = '0003_material_issue_warehouse_entry'
+down_revision = '0003_material_issue_wh_entry'
 branch_labels = None
 depends_on = None
 
