@@ -264,6 +264,9 @@ async function fetchPluginCode(key: string): Promise<string | null> {
   }
 }
 
+/** 扩展插件脚本并发拉取上限：单浏览器 6~8 路足够快且不抢首屏带宽 */
+const PLUGIN_FETCH_CONCURRENCY = 8
+
 /** 以 Blob URL 注入执行插件脚本（依赖 window.Vue 与注册桥已就绪） */
 function injectScript(code: string, key: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -311,17 +314,34 @@ async function doLoad(): Promise<ExtensionLoadResult> {
     }
     extensionMeta.value = meta
     const withFrontend = items.filter((x) => x.enabled === true && x.has_frontend === true)
-    for (const item of withFrontend) {
-      const key = String(item.key ?? '')
-      if (!key) continue
-      const code = await fetchPluginCode(key)
-      if (!code) {
-        result.failed.push(key)
+    // 插件脚本并发拉取：74 个扩展串行 fetch 在家宽/4G 上要几十秒，
+    // 限流 8 路既能把等待压到 1/8 左右，又不会把首屏带宽全占满。
+    // 注入仍按清单顺序执行，保证侧边栏菜单分组与顺序对用户稳定。
+    const codes: Array<{ key: string; code: string | null }> = new Array(withFrontend.length)
+    let cursor = 0
+    const worker = async () => {
+      while (cursor < withFrontend.length) {
+        const idx = cursor++
+        const key = String(withFrontend[idx].key ?? '')
+        if (!key) {
+          codes[idx] = { key: '', code: null }
+          continue
+        }
+        codes[idx] = { key, code: await fetchPluginCode(key) }
+      }
+    }
+    await Promise.all(
+      Array.from({ length: Math.min(PLUGIN_FETCH_CONCURRENCY, withFrontend.length) }, () => worker()),
+    )
+    for (const entry of codes) {
+      if (!entry || !entry.key) continue
+      if (!entry.code) {
+        result.failed.push(entry.key)
         continue
       }
-      const ok = await injectScript(code, key)
-      if (ok && keyStates.has(key)) result.loaded.push(key)
-      else result.failed.push(key)
+      const ok = await injectScript(entry.code, entry.key)
+      if (ok && keyStates.has(entry.key)) result.loaded.push(entry.key)
+      else result.failed.push(entry.key)
     }
     return result
   } catch (e) {
