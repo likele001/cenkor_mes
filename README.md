@@ -91,24 +91,56 @@ flowchart LR
 
 ### 环境要求
 
-| 方式 | 依赖 |
-|------|------|
-| Docker 部署 | Docker 20+ / Compose v2；建议磁盘 ≥10GB、内存 ≥4GB |
-| 手动部署 | Python 3.10+ · Node.js 18+ · MySQL 5.7+/8.x，Redis（可选） |
+| 项 | 最低 | 推荐 | 说明 |
+|---|---|---|---|
+| CPU | 2 核 | 4 核 | 构建阶段 Node 与 pip 都吃 CPU |
+| 内存 | 2 GB（**必须加 swap**） | 4 GB 以上 | 2 GB 机器直接并行构建会在前端 `npm run build` 处 OOM |
+| 磁盘 | 20 GB | 30 GB | 镜像约 3.1 GB（mysql 1.1 + backend 1.77 + 双前端 0.16）+ 构建缓存 + 数据 |
+| 软件 | Docker 20+ / Compose v2 | 最新稳定版 | 命令是 `docker compose`（v2 插件），不是 `docker-compose` |
 
-### 方式一：Docker 一键启动（推荐，开箱即用）
+> 上表不是估的：2 核 / 1.9 GB / 49 GB 的 Ubuntu 云主机实测——
+> 直接 `docker compose up -d --build` 会在 `web-admin` 的 `npm run build` 处以
+> exit 134（SIGABRT）中断，日志 `FATAL ERROR: Reached heap limit`。
+> 按第 0 步加 swap、第 4 步串行构建后可通过，全量构建约 12~15 分钟。
 
-一条命令拉起 **5 个容器**：`backend`（FastAPI）+ `mysql:8.0` + `redis:7` + `web-admin` + `web-h5`。前端容器内置 Nginx，`/api` 自动反代到后端，不需要再单独配前端。
+### 方式一：Docker 一键启动（推荐）
+
+一条命令拉起 5 个容器：`backend`（FastAPI）+ `mysql:8.0` + `redis:7` + `web-admin` + `web-h5`。
+前端容器内置 Nginx，`/api` 就地反代到后端，不需要额外配前端。
+
+#### 第 0 步：检查资源（内存 < 4 GB 必看）
+
+```bash
+nproc                 # 核数
+free -h               # 内存与 swap
+df -h /               # 磁盘剩余
+```
+
+内存不足 4 GB 时先加 swap（Linux 示例，加 4 GB）：
+
+```bash
+sudo fallocate -l 4G /swap2.img || sudo dd if=/dev/zero of=/swap2.img bs=1M count=4096
+sudo chmod 600 /swap2.img && sudo mkswap /swap2.img && sudo swapon /swap2.img
+free -h               # 确认 Swap 行已增加
+```
 
 #### 第 1 步：检查前置环境
 
 ```bash
 docker --version                 # 需要 20+
-docker compose version           # 需要 Compose v2（命令是 docker compose，不是 docker-compose）
+docker compose version           # 需要 Compose v2（命令是 docker compose）
 docker info > /dev/null && echo "Docker 已启动"
 ```
 
-Windows / macOS 请先安装并启动 **Docker Desktop**（Settings → Resources 建议分配 ≥4GB 内存）。Linux 需保证当前用户在 `docker` 组，或命令前加 `sudo`。
+Linux 下当前用户不在 `docker` 组时，`docker` 命令会报
+`permission denied while trying to connect to the Docker API`，两种处理：
+
+```bash
+sudo usermod -aG docker $USER && newgrp docker   # 推荐，重新登录后永久生效
+# 或者：每条 docker 命令前加 sudo
+```
+
+Windows / macOS 请先安装并启动 **Docker Desktop**（Settings → Resources 建议分配 ≥4 GB 内存）。
 
 检查默认端口是否被占用（被占用就走第 3 步改端口，不必停掉已有服务）：
 
@@ -126,66 +158,97 @@ git clone https://github.com/likele001/cenkor_mes.git
 cd cenkor_mes
 ```
 
-没有 git 时，在 GitHub 页面点 **Code → Download ZIP**，解压后进入目录即可。内网 / 无外网环境请用离线安装包，见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) 的 1.5 节。
+没有 git 时，在 GitHub 页面点 **Code → Download ZIP**，解压后进入目录即可。
+内网 / 无外网环境请用离线安装包，见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) 的 1.5 节。
 
 #### 第 3 步：生成根目录 `.env`（Docker 部署必做）
 
-`docker-compose.yml` 只从**同目录（仓库根）**读取 `.env` 做变量插值：对外端口、`PUBLIC_BASE_URL`、`JWT_SECRET` 都由这里提供。后端容器内的配置由 compose 的 `environment` 注入，**不要**把 `.env` 放进 `backend/`——`backend/.env` 只在下文「方式二：手动启动」时使用。
+`docker-compose.yml` 只从**同目录（仓库根）**读取 `.env` 做变量插值：对外端口、`PUBLIC_BASE_URL`、`JWT_SECRET`、初始管理员口令都由这里提供。后端容器内的其余配置由 compose 的 `environment` 注入，**不要**把 `.env` 放进 `backend/`——`backend/.env` 只在下文「方式二：手动启动」时使用。
 
 ```bash
 cp .env.example .env
-# 生成强随机密钥（≥32 位）；没有 python3 可用 openssl rand -base64 48
-python3 -c "import secrets;print(secrets.token_urlsafe(48))"
+# 生成强随机密钥（≥32 位）并直接写入
+SECRET=$(python3 -c "import secrets;print(secrets.token_urlsafe(48))")
+sed -i "s|^JWT_SECRET=.*|JWT_SECRET=${SECRET}|" .env
 ```
 
-把打印出的随机串**替换** `.env` 中已有的 `JWT_SECRET=` 那一行（示例值是已知不安全值，不改会被容器拒绝；不要另起一行追加，避免重复键）：
+再按现场改这几项（其余保持默认）：
+
+```bash
+sed -i "s|^PUBLIC_BASE_URL=.*|PUBLIC_BASE_URL=http://<服务器IP>:8080|" .env
+sed -i "s|^H5_PUBLIC_BASE_URL=.*|H5_PUBLIC_BASE_URL=http://<服务器IP>:8081|" .env
+# 初始管理员口令，默认 admin123；建议改成自己的，登录后再改一次强口令
+sed -i "s|^ADMIN_INIT_PASSWORD=.*|ADMIN_INIT_PASSWORD=<自定义初始口令>|" .env
+```
+
+`.env` 关键项：
 
 ```ini
-APP_PORT=8000          # 后端 API 对外端口（容器内固定 8000）
-WEB_ADMIN_PORT=8080    # 管理后台对外端口
-WEB_H5_PORT=8081       # 员工 H5 对外端口
-PUBLIC_BASE_URL=http://localhost:8080   # 部署到域名后改成 https://mes.example.com
-JWT_SECRET=<上一步生成的随机串>         # 替换示例值，勿追加第二行
+APP_PORT=8000                            # 后端 API 对外端口（容器内固定 8000）
+WEB_ADMIN_PORT=8080                      # 管理后台对外端口（.env.example 里是注释态，默认 8080）
+WEB_H5_PORT=8081                         # 员工 H5 对外端口（同上）
+PUBLIC_BASE_URL=http://<服务器IP>:8080   # 部署到域名后改成 https://mes.example.com
+H5_PUBLIC_BASE_URL=http://<服务器IP>:8081
+JWT_SECRET=<48 位随机串>
+ADMIN_INIT_PASSWORD=admin123             # 首启创建 admin 的初始口令，登录后请立即修改
 ```
 
-> 不建 `.env` 或没替换示例密钥也能启动：容器入口会自动生成**临时** JWT 密钥，但容器重启后密钥变化，所有用户需重新登录。正式环境务必配置固定密钥。
+> - `WEB_ADMIN_PORT` / `WEB_H5_PORT` 在 `.env.example` 里以 `#` 开头（注释态）。要换端口就把 `#` 去掉再改值，不写则用默认 8080 / 8081。
+> - `PUBLIC_BASE_URL` 与 `H5_PUBLIC_BASE_URL` 影响扫码链接、分享与打印里的地址。留 `localhost` 时**手机扫码打不开**，必须改成服务器实际可达地址。
+> - `ADMIN_INIT_PASSWORD`：容器以 `APP_ENV=prod` 启动，**不设置这个变量就不会创建默认管理员**，登录会报「账号或密码错误」。compose 默认填 `admin123`，建议在 `.env` 里换成自己的。
+> - 不建 `.env` 也能启动：容器入口会自动生成**临时** JWT 密钥，但容器重启后密钥变化，所有用户需重新登录。正式环境务必配置固定密钥。
 
 #### 第 4 步：启动
+
+**内存 ≥ 4 GB**：直接跑，首次会拉基础镜像并构建前后端，通常 8~15 分钟。想实时看日志可去掉 `-d`。
 
 ```bash
 docker compose up -d --build
 ```
 
-首次执行会拉取 MySQL / Redis / Python / Node 基础镜像并构建前后端，通常需要几分钟；想实时看构建日志可去掉 `-d`。镜像构建完成后再次启动会走缓存，很快。
+**内存 2~4 GB（含已加 swap 的 2 GB 机器）**：串行构建，避免 pip 与 Node 同时抢内存。
 
-首启时后端会自动建表（`DB_AUTO_CREATE=true`）并创建默认管理员（`DB_AUTO_SEED=true`）。
+```bash
+COMPOSE_PARALLEL_LIMIT=1 docker compose up -d --build
+```
+
+前端镜像已默认给 Node 堆上限 `--max-old-space-size=2048`；机器内存更小时可再调高（配合 swap）：
+
+```bash
+NODE_OPTIONS=--max-old-space-size=3072 COMPOSE_PARALLEL_LIMIT=1 docker compose up -d --build
+```
+
+首启时后端会自动建表（`DB_AUTO_CREATE=true`）并按 `ADMIN_INIT_PASSWORD` 创建管理员（`DB_AUTO_SEED=true`）。
 
 #### 第 5 步：确认就绪后再访问
 
 ```bash
-docker compose ps          # 5 个服务都应为 running，backend 显示 healthy
-docker compose logs -f backend   # 看到 Application startup complete 即启动完成，Ctrl+C 退出日志
+docker compose ps                 # 5 个服务都应为 running，backend 显示 healthy
+docker compose logs -f backend    # 看到 Application startup complete 即就绪，Ctrl+C 退出
 curl http://localhost:8000/api/health
 ```
 
-健康检查应返回 `"status":"ok"`、`"db":"up"`：
+健康检查应返回 `"status":"ok"`、`"db":"up"`，`build` 与 `version` 为当前版本号：
 
 ```json
-{"code":0,"msg":"ok","data":{"status":"ok","db":"up","build":"2.3.5","version":"2.3.5"}}
+{"code":200,"msg":"","data":{"status":"ok","db":"up","build":"v2.3.8","version":"v2.3.8"}}
 ```
 
-若返回 `"db":"down"` 或 503，说明 MySQL 还没就绪或连接失败，先看 `docker compose logs mysql`。
+若返回 `"db":"down"` 或 503，说明 MySQL 还没就绪或连接失败，先看 `docker compose logs mysql`
+（首启初始化数据目录需要 30~60 秒，`healthcheck` 会等它）。
 
 #### 第 6 步：访问系统
 
 | 服务 | 地址 | 说明 |
 |------|------|------|
-| 管理后台 | `http://localhost:8080` | 日常操作入口 |
-| 员工 H5 | `http://localhost:8081` | 手机 / 平板扫码报工 |
-| 后端 API | `http://localhost:8000` | 交互文档 `http://localhost:8000/docs` |
-| 健康检查 | `http://localhost:8000/api/health` | 部署自检 / 监控探针 |
+| 管理后台 | `http://<服务器IP>:8080` | 日常操作入口 |
+| 员工 H5 | `http://<服务器IP>:8081` | 手机 / 平板扫码报工 |
+| 后端 API | `http://<服务器IP>:8000` | 交互文档 `/docs` |
+| 健康检查 | `http://<服务器IP>:8000/api/health` | 部署自检 / 监控探针 |
 
-默认管理员：`admin / admin123`，**首次登录后请立即修改密码**。
+默认管理员：`admin` / `.env` 里的 `ADMIN_INIT_PASSWORD`（默认 `admin123`），**首次登录后请立即修改密码**。
+
+云服务器还需在**安全组 / 防火墙**放行 8000、8080、8081；若只对外开 80/443，走下文「绑定域名与 HTTPS」的反向代理。
 
 #### 第 7 步：注入演示数据（可选）
 
@@ -194,6 +257,63 @@ bash docker/scripts/init-demo.sh
 ```
 
 脚本幂等，可重复执行；执行后可用演示账号 `123456` 登录体验完整业务数据。Windows 下请在 Git Bash / WSL 中执行 `.sh` 脚本。
+
+#### 第 8 步：启用定时任务与异步任务（Celery）
+
+**跳过这步系统能用，但以下功能不会自己跑**：
+
+- 后台「系统 → 定时任务」里配置的 cron（自动补算工资、预警扫描、扩展包定时任务）
+- 薪资批量补漏、异步报表导出（进队列后没人消费）
+
+`docker-compose.yml` 默认只起 5 个容器，**不含 Celery worker 与 beat**。仓库根提供了叠加文件
+`docker-compose.celery.yml`，直接叠在主 compose 上即可（7 个容器）：
+
+```bash
+# 首次：连 Celery 一起起
+docker compose -f docker-compose.yml -f docker-compose.celery.yml up -d
+
+# backend 已在跑时，只补 Celery
+docker compose -f docker-compose.yml -f docker-compose.celery.yml up -d celery-worker celery-beat
+
+# 确认（应看到 cenkormes_worker@<host> ready. 与 DatabaseScheduler loaded N enabled cron jobs）
+docker compose -f docker-compose.yml -f docker-compose.celery.yml logs -f celery-worker celery-beat
+```
+
+该文件要点：
+
+- **两个服务 `image:` 与 backend 同名**（`cenkor_mes-backend:latest`），三个容器共用一份 1.77 GB 镜像。只写 `build` 不给 `image` 时，compose 会为每个服务各建一份镜像，磁盘多吃 3.5 GB，还会出现「backend 更新了、celery 还在跑旧代码」的假象。
+- worker 名必须以 `cenkormes_worker@` 开头（`-n cenkormes_worker@%h`）。后台「定时任务」页的「重启 Worker」只向这个前缀广播，改名后按钮失效。
+- `celery-beat` 只能跑 1 份（多副本会重复触发同一 cron）；worker 可多副本。
+- `DB_AUTO_CREATE` / `DB_AUTO_SEED` 置 `false`：建表与种子交给 backend，worker 不抢。
+
+> 2 GB 内存机器同时跑 7 个容器会很紧（实测 1.2 GB 常驻 + swap 0.8 GB）。
+> 有条件就把 Celery 放到独立机器，或用 systemd 托管（见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) 2.4 节）。
+
+#### 部署后验收清单
+
+五步全过再交给用户：
+
+```bash
+# 1) 容器：5（或 7）个 running，backend / mysql / redis 均 healthy
+docker compose ps
+
+# 2) 健康检查：db 必须是 up
+curl -s http://127.0.0.1:8000/api/health
+
+# 3) 管理后台与 H5 首页返回 200
+curl -s -o /dev/null -w "admin %{http_code}\n" http://127.0.0.1:8080
+curl -s -o /dev/null -w "h5    %{http_code}\n" http://127.0.0.1:8081
+
+# 4) 登录接口能拿到 token（口令用 .env 里的 ADMIN_INIT_PASSWORD）
+curl -s -X POST http://127.0.0.1:8000/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"admin","password":"admin123"}' | head -c 120
+
+# 5) 起了 Celery 才需要：worker 在线
+docker exec cenkor_mes-celery-worker-1 celery -A app.celery_app inspect ping
+```
+
+然后登录后台补基础数据：产品 / 工序 / 工价 → 客户 → 订单 → 工单 → 派工 → 扫码报工。
 
 #### 日常运维
 
@@ -212,66 +332,57 @@ docker compose down -v                  # 连数据卷一起删除（会清空�
 
 ```bash
 git pull
-docker compose up -d --build
+docker compose up -d --build                      # 低配机器加 COMPOSE_PARALLEL_LIMIT=1
+docker compose -f docker-compose.yml -f docker-compose.celery.yml up -d --force-recreate celery-worker celery-beat
 ```
+
+> 升级后 **Celery 容器必须重建**（`--force-recreate`），否则它继续跑旧镜像里的代码。
+> 这点很容易漏：backend 更新了，定时任务却还在执行旧逻辑。
 
 升级前建议先备份数据库：
 
 ```bash
-docker compose exec -T mysql mysqldump -uroot -proot --default-character-set=utf8mb4 cenkormes > backup_$(date +%F).sql
+docker compose exec -T mysql mysqldump -uroot -proot --default-character-set=utf8mb4 \
+  --single-transaction --routines --triggers cenkormes > backup_$(date +%F).sql
 ```
+
+#### 国内网络加速（构建慢 / 卡在下载）
+
+镜像源已做成构建参数，在 `.env` 里加两行即可，不用改 Dockerfile：
+
+```ini
+PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+NPM_REGISTRY=https://registry.npmmirror.com
+```
+
+然后重新构建：
+
+```bash
+COMPOSE_PARALLEL_LIMIT=1 docker compose build
+docker compose up -d
+```
+
+> 海外 / 香港机器实测 pypi 与 npm 官方源都是几十毫秒、十几 MB/s，**不需要换源**。
+> Docker Hub 拉取慢时可配 `/etc/docker/daemon.json` 的 `registry-mirrors`。
 
 #### 一键启动失败排查
 
 | 现象 | 原因与处理 |
 |------|-----------|
+| `permission denied ... Docker API` | 当前用户不在 `docker` 组。`sudo usermod -aG docker $USER && newgrp docker`，或命令前加 `sudo` |
 | `port is already allocated` | 8000/8080/8081 被占用。在 `.env` 改 `APP_PORT` / `WEB_ADMIN_PORT` / `WEB_H5_PORT` 后重新 `docker compose up -d` |
-| 构建卡在 `npm install` / `pip install` | 网络问题。配置 npm / pip 镜像源，或换网络重试；内网请改用离线安装包 |
+| `web-admin` 构建 `exit code: 134` + `Reached heap limit` | **内存不足**（典型 2 GB 机器）。加 swap → `COMPOSE_PARALLEL_LIMIT=1` → 仍失败则调高 `NODE_OPTIONS=--max-old-space-size=3072`，见第 0 / 4 步 |
+| 构建被 `Killed` / 整机卡死 | 同上，内存耗尽触发 OOM killer。加 swap、串行构建，构建期间别跑其它重任务 |
+| 构建卡在 `npm install` / `pip install` | 网络问题。按「国内网络加速」在 `.env` 配源，或换网络重试；内网用离线安装包 |
 | `mysql` 一直 `unhealthy` | 宿主机磁盘不足或 3306 数据卷异常。看 `docker compose logs mysql`，释放磁盘后 `docker compose restart mysql` |
 | `backend` 反复重启 | 多为数据库连接失败或密钥配置异常。看 `docker compose logs backend`；确认 `.env` 未写坏 `DB_URL`、`JWT_SECRET` 长度 ≥32 |
+| 登录报「账号或密码错误」（刚装完） | `.env` 的 `ADMIN_INIT_PASSWORD` 为空 → prod 下不创建管理员。填上口令后 `docker compose down -v && docker compose up -d`（会清空数据，仅限全新安装） |
 | 8080 打开是 502 / 空白 | 后端尚未就绪。等 `docker compose ps` 中 backend 变为 healthy 后刷新 |
-| 登录提示账号或密码错误 | 用了旧数据卷或曾手工改过密码。全新安装可 `docker compose down -v` 后重来（会清空数据），否则用已有管理员账号 |
 | 8080 能开但接口 404 | 前端容器没起或反代异常。`docker compose ps` 确认 `web-admin` 在运行，`docker compose logs web-admin` 看 Nginx 报错 |
-
-更多细节（离线包、多架构构建、域名与 HTTPS、手动部署、systemd 托管、备份恢复）见 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)。
-
-### 方式二：手动启动
-
-**1) 后端**
-
-```bash
-cd backend
-python -m venv venv && source venv/bin/activate
-pip install -r requirements.txt
-cp env.example .env        # 编辑 DB_URL 与 JWT_SECRET
-uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
-**2) PC 管理后台**
-
-```bash
-cd frontend-admin-pro
-npm install
-npm run dev -- --port 5174   # 访问 http://localhost:5174
-```
-
-**3) H5 移动端**
-
-```bash
-cd frontend-h5
-npm install
-npm run dev -- --port 5173   # 访问 http://localhost:5173
-```
-
-> vite 开发代理默认将 `/api` 转发到 `127.0.0.1:8000`；可用 `VITE_API_PROXY` 指定其它后端地址（如本机 8000 被占用时），`./start.sh` 会自动跟随后端端口。
-
-### 方式三：一条命令（本地开发 / 演示）
-
-```bash
-./start.sh                          # dev：后端 :8000 + 管理后台 :5174 + H5 :5173
-./start.sh --prod                   # prod：后端无热重载，前端 build 后 preview 托管
-BACKEND_PORT=8500 ./start.sh        # 后端端口被占用时，前端自动跟随
-```
+| `/api/health` 的 `build`/`version` 是 `unknown` | 镜像里缺 `VERSION` 文件（旧版本镜像）。升级到包含 `COPY VERSION /VERSION` 的版本即可 |
+| 定时任务不执行 / 薪资批量补漏无反应 | 没起 Celery worker 与 beat，见第 8 步 |
+| 升级后定时任务行为没变 | Celery 容器还在跑旧镜像。`up -d --force-recreate celery-worker celery-beat` |
+| 手机扫码打不开 | `.env` 的 `PUBLIC_BASE_URL` / `H5_PUBLIC_BASE_URL` 还是 `localhost`，改成服务器实际地址后 `docker compose up -d` |
 
 ---
 
@@ -292,8 +403,12 @@ BACKEND_PORT=8500 ./start.sh        # 后端端口被占用时，前端自动跟
 
 | 账号 | 说明 |
 |------|------|
-| `admin` / `admin123` | 系统管理员（首启自动创建，**请及时修改密码**） |
+| `admin` / `.env` 的 `ADMIN_INIT_PASSWORD`（默认 `admin123`） | 系统管理员，首启自动创建，**首次登录请立即修改密码** |
 | `123456` | 演示数据账号（执行 `seed_demo.py` / `init-demo.sh` 后可用） |
+
+> Docker 部署下容器以 `APP_ENV=prod` 启动，**没有 `ADMIN_INIT_PASSWORD` 就不会创建管理员**，
+> 登录会报「账号或密码错误」。`.env.example` 与 `docker-compose.yml` 已默认填 `admin123`；
+> 正式部署建议在 `.env` 里换成自己的初始口令，登录后再改一次强口令。
 
 ---
 
@@ -350,7 +465,8 @@ cenkormes/
 │   ├── nginx/               # 前端容器 nginx 配置（/api 反代）
 │   └── scripts/             # 容器入口 / 演示数据 / 离线导出
 ├── scripts/                 # 跨前端共用脚本：check-i18n.mjs / i18n-allowlist.json
-├── docker-compose.yml       # 全栈一键部署
+├── docker-compose.yml       # 全栈一键部署（5 个容器）
+├── docker-compose.celery.yml # 叠加文件：补 Celery worker / beat（7 个容器）
 └── docs/                    # 部署指南等
 ```
 
