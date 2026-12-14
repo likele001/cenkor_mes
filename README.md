@@ -392,6 +392,8 @@ docker compose up -d
 | 登录报「账号或密码错误」（刚装完） | `.env` 的 `ADMIN_INIT_PASSWORD` 为空 → prod 下不创建管理员。填上口令后 `docker compose down -v && docker compose up -d`（会清空数据，仅限全新安装） |
 | 8080 打开是 502 / 空白 | 后端尚未就绪。等 `docker compose ps` 中 backend 变为 healthy 后刷新 |
 | 8080 能开但接口 404 | 前端容器没起或反代异常。`docker compose ps` 确认 `web-admin` 在运行，`docker compose logs web-admin` 看 Nginx 报错 |
+| 大屏页面控制台刷 `WebSocket ... 404`（`/api/ws/dashboard`） | 入口 nginx 没转发 `Upgrade` 头，握手被当成普通 GET。容器内 nginx 已带 `/api/ws/` 段；若在宿主机又加了一层域名反代（宝塔/系统 nginx），**那一层也要配** `proxy_http_version 1.1` + `proxy_set_header Upgrade $http_upgrade` + `Connection "upgrade"` |
+| 关于页点「立即升级」报「服务器错误」 | 旧版本在 Docker 里执行 git 命令失败（镜像没有 git）。升级到 v2.3.13+ 即可：Docker 部署会明确提示改用镜像升级，不再报 500 |
 | `/api/health` 的 `build`/`version` 是 `unknown` | 镜像里缺 `VERSION` 文件（旧版本镜像）。升级到包含 `COPY VERSION /VERSION` 的版本即可 |
 | 定时任务不执行 / 薪资批量补漏无反应 | 没起 Celery worker 与 beat，见第 8 步 |
 | 升级后定时任务行为没变 | Celery 容器还在跑旧镜像。`up -d --force-recreate celery-worker celery-beat` |
@@ -422,6 +424,17 @@ docker compose up -d
 > Docker 部署下容器以 `APP_ENV=prod` 启动，**没有 `ADMIN_INIT_PASSWORD` 就不会创建管理员**，
 > 登录会报「账号或密码错误」。`.env.example` 与 `docker-compose.yml` 已默认填 `admin123`；
 > 正式部署建议在 `.env` 里换成自己的初始口令，登录后再改一次强口令。
+
+---
+
+## 升级
+
+| 部署形态 | 升级方式 |
+|---|---|
+| Docker（推荐） | 换镜像：`docker compose pull && docker compose up -d`；自建镜像先 `docker compose build` 再 `up -d`。**不要用界面上的「在线升级」**——代码在镜像里，写进容器的文件会在容器重建后丢失，界面对 Docker 部署已禁用该按钮 |
+| 裸装 / 面板托管 | 关于页「在线升级」可用：artifact 模式下载 Release 产物包、校验 SHA256、自动备份数据库、重启并健康校验；也可手动 `git pull`（或解包）→ `alembic upgrade head` → 重启 |
+
+升级前先跑 `bash scripts/post-deploy-check.sh` 留一份基线，升级后再跑一次确认全 PASS。
 
 ---
 
