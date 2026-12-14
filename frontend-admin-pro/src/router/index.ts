@@ -84,6 +84,7 @@ const routes: RouteRecordRaw[] = [
       { path: 'master/boms', name: 'master-boms', component: () => import('@/pages/master/BomsPage.vue'), meta: { title: () => i18n.global.t('menu.boms'), permissions: ['bom.manage'] } },
       { path: 'master/processes', name: 'master-processes', component: () => import('@/pages/master/ProcessesPage.vue'), meta: { title: () => i18n.global.t('menu.processes'), permissions: ['process.manage'] } },
       { path: 'master/process-routes', name: 'master-process-routes', component: () => import('@/pages/master/ProcessRoutesPage.vue'), meta: { title: () => i18n.global.t('menu.processRoutes'), permissions: ['product.manage'] } },
+      { path: 'master/process-routes/:id', name: 'master-process-route-designer', component: () => import('@/pages/master/ProcessRouteDesignerPage.vue'), meta: { title: () => i18n.global.t('menu.processRoutes'), permissions: ['product.manage'] } },
       { path: 'master/process-prices', name: 'master-process-prices', component: () => import('@/pages/master/ProcessPricesPage.vue'), meta: { title: () => i18n.global.t('menu.processPrices'), permissions: ['price.manage'] } },
 
       { path: 'production/shifts', name: 'production-shifts', component: () => import('@/pages/production/ShiftsPage.vue'), meta: { title: () => i18n.global.t('menu.shifts'), permissions: ['attendance.manage'] } },

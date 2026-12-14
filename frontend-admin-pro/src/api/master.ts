@@ -215,6 +215,9 @@ export const masterApi = {
   listRoutes(params: any) {
     return http.request<ListResp<ProcessRouteOut>>({ url: '/admin/master/process-routes', method: 'GET', params })
   },
+  getRoute(id: number) {
+    return http.request<ProcessRouteOut>({ url: `/admin/master/process-routes/${id}`, method: 'GET' })
+  },
   createRoute(data: any) {
     return http.request<ProcessRouteOut>({ url: '/admin/master/process-routes', method: 'POST', data })
   },
