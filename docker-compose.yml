@@ -51,6 +51,9 @@ services:
     build:
       context: .            # 仓库根目录（Dockerfile 以仓库根为构建上下文）
       dockerfile: backend/Dockerfile
+      args:
+        # 国内构建在 .env 里设 PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
+        PIP_INDEX_URL: "${PIP_INDEX_URL:-https://pypi.org/simple}"
     restart: unless-stopped
     # 对外端口默认 8000；容器内部固定 8000（前端反代目标）。
     # 若宿主 8000 已被占用（如本机已有其它项目占用了 8000），请在 .env 里设 APP_PORT=其它端口。
@@ -71,6 +74,9 @@ services:
       STORAGE_LOCAL_ROOT: /app/data/storage
       PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-http://localhost:8080}"
       JWT_SECRET: "${JWT_SECRET:-MUST_CHANGE_ME_in_production}"   # 生产务必替换
+      # APP_ENV=prod 时，只有设置了这个变量才会创建默认管理员；留空则 users 表为空，
+      # 登录会报「账号或密码错误」。默认 admin123，首登后请立即改密（.env 可覆盖）。
+      ADMIN_INIT_PASSWORD: "${ADMIN_INIT_PASSWORD:-admin123}"
     depends_on:
       mysql:
         condition: service_healthy
@@ -86,6 +92,10 @@ services:
       dockerfile: docker/frontend/Dockerfile
       args:
         FRONTEND: frontend-admin-pro
+        # 国内构建在 .env 里设 NPM_REGISTRY=https://registry.npmmirror.com
+        NPM_REGISTRY: "${NPM_REGISTRY:-}"
+        # 低内存机器可用 NODE_OPTIONS 调高堆上限（默认已在 Dockerfile 里给 2048）
+        NODE_OPTIONS: "${NODE_OPTIONS:---max-old-space-size=2048}"
     restart: unless-stopped
     ports:
       - "${WEB_ADMIN_PORT:-8080}:80"
@@ -99,6 +109,10 @@ services:
       dockerfile: docker/frontend/Dockerfile
       args:
         FRONTEND: frontend-h5
+        # 国内构建在 .env 里设 NPM_REGISTRY=https://registry.npmmirror.com
+        NPM_REGISTRY: "${NPM_REGISTRY:-}"
+        # 低内存机器可用 NODE_OPTIONS 调高堆上限（默认已在 Dockerfile 里给 2048）
+        NODE_OPTIONS: "${NODE_OPTIONS:---max-old-space-size=2048}"
     restart: unless-stopped
     ports:
       - "${WEB_H5_PORT:-8081}:80"

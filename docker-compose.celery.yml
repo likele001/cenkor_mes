@@ -1,0 +1,78 @@
+# CenkorMES Celery Worker / Beat 叠加文件
+#
+# 主 compose 只起 5 个容器（backend + mysql + redis + 双前端），不含 Celery。
+# 定时任务（cron_jobs）、薪资批量补漏、异步报表导出都靠 Celery，必须单独常驻。
+#
+# 启动（与主 compose 叠加，7 个容器）：
+#   docker compose -f docker-compose.yml -f docker-compose.celery.yml up -d
+#
+# 只启 Celery（backend 已经在跑时）：
+#   docker compose -f docker-compose.yml -f docker-compose.celery.yml up -d celery-worker celery-beat
+#
+# 关键：image 与 backend 服务同名，三个服务共用一份镜像。
+# 只写 build 不给 image 时，compose 会为每个服务各构建一份 —— 实测三个
+# 1.77 GB 镜像把磁盘直接吃掉 3.5 GB，且很容易出现「backend 已更新、
+# celery 还在跑旧代码」的假象（celery 容器用的是自己的旧镜像）。
+#
+# 说明：
+# - worker 名必须以 CELERY_WORKER_PREFIX（默认 cenkormes_worker@）开头，
+#   后台「定时任务」页的「重启 Worker」只向该前缀广播，改名后按钮失效。
+# - beat 只能跑 1 份（多副本会重复触发同一 cron）；worker 可多副本。
+# - DB_AUTO_CREATE / DB_AUTO_SEED 置 false：建表与种子交给 backend，worker 不抢。
+
+services:
+  celery-worker:
+    image: cenkor_mes-backend:latest
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    command: celery -A app.celery_app worker -l info -Q celery -n cenkormes_worker@%h
+    environment:
+      APP_ENV: prod
+      DB_URL: "mysql+pymysql://root:root@mysql:3306/cenkormes?charset=utf8mb4"
+      DB_ECHO: "false"
+      DB_AUTO_CREATE: "false"
+      DB_AUTO_SEED: "false"
+      REDIS_URL: "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/1"
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_ROOT: /app/data/storage
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-http://localhost:8080}"
+      JWT_SECRET: "${JWT_SECRET:-MUST_CHANGE_ME_in_production}"
+    volumes:
+      - storage_data:/app/data
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks: [cenkormes]
+
+  celery-beat:
+    image: cenkor_mes-backend:latest
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    command: celery -A app.celery_app beat -l info -S app.schedulers.database:DatabaseScheduler
+    environment:
+      APP_ENV: prod
+      DB_URL: "mysql+pymysql://root:root@mysql:3306/cenkormes?charset=utf8mb4"
+      DB_ECHO: "false"
+      DB_AUTO_CREATE: "false"
+      DB_AUTO_SEED: "false"
+      REDIS_URL: "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/0"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/1"
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_ROOT: /app/data/storage
+      PUBLIC_BASE_URL: "${PUBLIC_BASE_URL:-http://localhost:8080}"
+      JWT_SECRET: "${JWT_SECRET:-MUST_CHANGE_ME_in_production}"
+    volumes:
+      - storage_data:/app/data
+    depends_on:
+      celery-worker:
+        condition: service_started
+    networks: [cenkormes]
