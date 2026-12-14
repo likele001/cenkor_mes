@@ -38,7 +38,11 @@
               size="small"
               type="primary"
               :loading="upgradeStarting"
-              :disabled="!upgradeInfo?.latest || upgradeInfo?.working_tree_dirty"
+              :disabled="
+                !upgradeInfo?.latest ||
+                upgradeInfo?.working_tree_dirty ||
+                upgradeInfo?.self_upgrade_supported === false
+              "
               @click="handleStartUpgrade"
             >
               立即升级
@@ -48,7 +52,9 @@
               type="warning"
               plain
               :loading="upgradeRollingBack"
-              :disabled="upgradeInfo?.working_tree_dirty"
+              :disabled="
+                upgradeInfo?.working_tree_dirty || upgradeInfo?.self_upgrade_supported === false
+              "
               @click="handleRollback"
             >
               回滚上一版
@@ -80,7 +86,13 @@
           <div class="text-xs text-gray-400">重启方式</div>
           <div class="text-sm mt-0.5 flex items-center gap-2 flex-wrap">
             <el-tag size="small" type="success" effect="plain">
-              {{ upgradeInfo?.restart_mode === 'cmd' ? '自动（自定义命令）' : '自动（面板守护进程）' }}
+              {{
+                upgradeInfo?.self_upgrade_supported === false
+                  ? '镜像升级（docker compose）'
+                  : upgradeInfo?.restart_mode === 'cmd'
+                    ? '自动（自定义命令）'
+                    : '自动（面板守护进程）'
+              }}
             </el-tag>
             <span v-if="upgradeInfo?.disk_free_gb != null" class="text-xs text-gray-400">
               磁盘余量 {{ upgradeInfo.disk_free_gb }} GB
@@ -96,6 +108,16 @@
         show-icon
         class="mb-4"
         title="工作区有未提交改动，已禁用升级/回滚；请先提交或 stash 后再操作。"
+      />
+
+      <el-alert
+        v-if="upgradeInfo && upgradeInfo.self_upgrade_supported === false"
+        type="info"
+        :closable="false"
+        show-icon
+        class="mb-4"
+        title="当前为 Docker 部署，在线升级已禁用"
+        description="代码在镜像里，写进容器的文件会在容器重建后丢失。升级请拉取新镜像：docker compose pull && docker compose up -d（自建镜像则先 docker compose build，再 up -d）。"
       />
 
       <div class="mb-4">
@@ -313,6 +335,10 @@ async function handleStartUpgrade() {
   const target = upgradeInfo.value?.latest || ''
   if (!target) {
     ElMessage.warning('请先点击「检查更新」确认目标版本')
+    return
+  }
+  if (upgradeInfo.value?.self_upgrade_supported === false) {
+    ElMessage.warning('当前为 Docker 部署，请在宿主机执行 docker compose pull && docker compose up -d 升级')
     return
   }
   const restartTip =

@@ -150,6 +150,8 @@ export type UpgradeInfoOut = {
   has_update: boolean
   restart_configured: boolean
   restart_mode?: 'cmd' | 'guard' | string
+  deploy_mode?: 'docker' | 'host' | string
+  self_upgrade_supported?: boolean
   disk_free_gb: number | null
   working_tree_dirty?: boolean
 }
