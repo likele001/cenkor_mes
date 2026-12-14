@@ -157,6 +157,42 @@ def _ensure_default_admin(db: Session) -> None:
         logger.info("已创建默认管理员账号: admin（口令来自 ADMIN_INIT_PASSWORD）")
 
 
+def _stamp_alembic_head_if_fresh() -> None:
+    """create_all 建完表后补一条 alembic 版本记录（已有记录时不动）。
+
+    为什么需要：DB_AUTO_CREATE 直接按模型建表，库里没有 alembic_version。
+    后续任何 `alembic upgrade head` 都会从 base 重放整条链（在已有数据的库上
+    等于灾难），运维也无法用 `alembic current` 判断库结构对应哪个版本
+    （部署自检里的「迁移版本」一项会恒为 SKIP）。
+    create_all 出自最新模型，结构等价于 head，因此标记成 head 是准确的。
+    这一步失败不影响启动，只记 warning。
+    """
+    try:
+        from alembic import command
+        from alembic.config import Config
+        from alembic.runtime.migration import MigrationContext
+        from sqlalchemy import inspect
+
+        insp = inspect(engine)
+        if "alembic_version" in insp.get_table_names():
+            with engine.connect() as conn:
+                if MigrationContext.configure(conn).get_current_revision():
+                    return
+
+        backend_dir = Path(__file__).resolve().parent.parent
+        ini = backend_dir / "alembic.ini"
+        if not ini.is_file():
+            logger.warning("未找到 alembic.ini，跳过版本标记（库结构正常，仅缺版本记录）")
+            return
+        cfg = Config(str(ini))
+        cfg.set_main_option("script_location", str(backend_dir / "alembic"))
+        cfg.set_main_option("sqlalchemy.url", settings.DB_URL)
+        command.stamp(cfg, "head")
+        logger.info("已按现有表结构把 alembic 版本标记为 head，后续可直接 upgrade")
+    except Exception as exc:  # 标记失败不该拦住服务启动
+        logger.warning("alembic 版本标记失败（不影响服务）：%s", exc)
+
+
 @app.on_event("startup")
 def on_startup():
     ensure_secure_jwt_secret()
@@ -167,6 +203,7 @@ def on_startup():
                 settings.APP_ENV,
             )
         Base.metadata.create_all(bind=engine)
+        _stamp_alembic_head_if_fresh()
     if settings.DB_AUTO_SEED:
         db: Session = SessionLocal()
         try:
