@@ -9,19 +9,14 @@ from app.core.response import ok
 from app.crud.inspection import get_inspection, inspection_out, list_inspections
 from app.crud.notification import create_notification
 from app.crud.report import (
-    calc_and_create_salary,
     create_audit,
     get_report_by_id,
     list_reports,
     update_report_status,
 )
 from app.crud.task import get_task_by_id
-from app.crud.trace import generate_trace_code
-from app.models.task import Task
-from app.models.work_order import WorkOrder
 from app.models.user import User
-from app.services.mold_shot_tracker import increment_mold_shots_for_task
-from app.services.production_rollup import sync_after_report
+from app.services.report_audit import leader_approve_report, qc_approve_report
 
 
 router = APIRouter(
@@ -152,26 +147,9 @@ def leader_approve_api(
         raise HTTPException(status_code=400, detail="报工记录不存在")
     if report.status != "submitted":
         raise HTTPException(status_code=400, detail="报工状态不允许操作")
-    create_audit(db, report_id=report.id,
-                 auditor_id=user.id, audit_level="leader", action="approve", reason=None)
-    update_report_status(db, report, "leader_approved")
-    create_notification(
-        db,
-        user_id=report.report_user_id,
-        title="报工已初审通过",
-        content=f"报工 {report.id} 已由班组长初审通过",
-        level="info",
-        biz_type="report",
-        biz_id=report.id,
-        feishu_event="report.leader_approved",
-    )
-    from app.extension_host.events import event_bus
-
-    event_bus.emit_after_commit(db, "report.leader_approved", {
-        "report_id": report.id, "task_id": report.task_id, "approver_id": user.id,
-    }, actor_id=user.id)
+    data = leader_approve_report(db, report=report, auditor_id=user.id)
     db.commit()
-    return ok({"report_id": report.id, "status": "leader_approved"})
+    return ok(data)
 
 
 @router.post("/{report_id}/qc-approve", dependencies=[Depends(require_any_permissions(["report.audit", "qc.approve"]))])
@@ -202,62 +180,11 @@ def qc_approve_api(
             raise HTTPException(status_code=400, detail="该检验单挂在其他报工上，不能用于本次终审")
         inspection_code = ins.code
 
-    create_audit(db, report_id=report.id,
-                 auditor_id=user.id, audit_level="qc", action="approve",
-                 reason=f"检验依据：{inspection_code}" if inspection_code else None)
-    update_report_status(db, report, "qc_approved")
-
-    # 审核通过 → 自动生成工资明细 + 追溯码
-    salary = calc_and_create_salary(db, report=report)
-    # 工资明细落库后才能算准订单成本，这里再跑一次汇总
-    sync_after_report(db, report)
-
-    # 模具模次自动累加
-    task = db.get(Task, report.task_id)
-    if task:
-        increment_mold_shots_for_task(db, process_id=task.process_id, qty=report.good_qty)
-
-    # 生成追溯码
-    trace_code = None
-    if task:
-        wo = db.get(WorkOrder, task.work_order_id)
-        if wo:
-            trace_code = generate_trace_code(
-                db,
-                order_id=wo.order_id,
-                sku_id=wo.sku_id,
-                process_id=task.process_id,
-                user_id=report.report_user_id,
-                report_id=report.id,
-                qty=report.good_qty,
-            )
-    create_notification(
-        db,
-        user_id=report.report_user_id,
-        title="报工已终审通过",
-        content=f"报工 {report.id} 已终审通过，计件金额 {float(salary.amount) if salary else 0:.2f}",
-        level="info",
-        biz_type="report",
-        biz_id=report.id,
-        feishu_event="report.qc_approved",
+    data = qc_approve_report(
+        db, report=report, auditor_id=user.id, inspection_code=inspection_code,
     )
-    from app.extension_host.events import event_bus
-
-    event_bus.emit_after_commit(db, "report.qc_approved", {
-        "report_id": report.id,
-        "task_id": report.task_id,
-        "approver_id": user.id,
-        "salary_item_ids": [salary.id] if salary else [],
-    }, actor_id=user.id)
     db.commit()
-    return ok({
-        "report_id": report.id,
-        "status": "qc_approved",
-        "salary_generated": salary is not None,
-        "salary_amount": float(salary.amount) if salary else None,
-        "trace_code": trace_code.code if trace_code else None,
-        "inspection_code": inspection_code,
-    })
+    return ok(data)
 
 
 @router.get("/{report_id}/inspections")

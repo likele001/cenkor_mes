@@ -476,27 +476,7 @@ def confirm_api(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    automation_plan_id = None
-    automation_pipeline_ran = False
-    automation_error = None
-    from app.services.production_automation import auto_create_plan_for_order
-    from app.services.production_automation_settings import get_automation_settings
-
-    settings = get_automation_settings(db)
-    if settings.get("enabled") and settings.get("on_order_confirm", {}).get("create_plan"):
-        oc = settings.get("on_order_confirm") or {}
-        run_pipeline = bool(oc.get("run_pipeline_after_create"))
-        try:
-            plan = auto_create_plan_for_order(db, order.id,
-                user.id,
-                start_offset_days=int(oc.get("start_offset_days") or 0),
-                run_pipeline=run_pipeline)
-            if plan:
-                automation_plan_id = plan.id
-                automation_pipeline_ran = run_pipeline
-        except ValueError as e:
-            automation_error = str(e)
-
+    # 生产自动化已迁到扩展：订阅 order.confirmed 异步执行，确认接口不再同步建计划
     order_full = get_order_by_id(db, order_id=order.id, with_items=False)
     if order_full:
         cust = order_full.customer
@@ -530,9 +510,6 @@ def confirm_api(
         "order_id": order.id,
         "status": order.status,
         "work_order_count": 0,
-        "automation_plan_id": automation_plan_id,
-        "automation_pipeline_ran": automation_pipeline_ran,
-        "automation_error": automation_error,
     })
 
 def _order_items_html(items: list[dict]) -> str:

@@ -27,7 +27,6 @@ from app.api.ws.dashboard import router as ws_dashboard_router
 from app.integration.crm_adapter.router import inbound_router, admin_router
 from app.api.admin.cron_jobs import router as admin_cron_jobs_router
 from app.api.admin.export_jobs import router as admin_export_jobs_router
-from app.api.admin.automation.router import router as admin_automation_router
 from app.api.admin.finance.router import router as admin_finance_router
 from app.api.admin.purchase.router import router as admin_purchase_router
 from app.api.admin.warehouse.router import router as admin_warehouse_router
@@ -63,7 +62,6 @@ api_router.include_router(admin_shift_router, prefix="/admin/shift", tags=["admi
 api_router.include_router(admin_exec_dashboard_router, prefix="/admin/exec-dashboard", tags=["admin-exec-dashboard"], dependencies=_admin_deps)
 api_router.include_router(admin_cron_jobs_router, prefix="/admin/cron-jobs", tags=["admin-cron-jobs"], dependencies=_admin_deps)
 api_router.include_router(admin_export_jobs_router, prefix="/admin", tags=["admin-export-jobs"], dependencies=_admin_deps)
-api_router.include_router(admin_automation_router, prefix="/admin/automation", tags=["admin-automation"], dependencies=_admin_deps)
 api_router.include_router(admin_finance_router, prefix="/admin/finance", tags=["admin-finance"], dependencies=_admin_deps)
 api_router.include_router(admin_purchase_router, prefix="/admin/purchase", tags=["admin-purchase"], dependencies=_admin_deps)
 api_router.include_router(admin_warehouse_router, prefix="/admin/warehouse", tags=["admin-warehouse"], dependencies=_admin_deps)

@@ -14,7 +14,7 @@
       </div>
 
       <el-alert
-        v-if="automationSettings?.enabled"
+        v-if="automationEnabled"
         class="mt-4"
         type="success"
         :closable="false"
@@ -23,18 +23,18 @@
       >
         <span class="text-sm">
           订单确认可自动建计划；计划保存可自动排产/下发/派工。
-          <el-button v-if="canAutomationSettings" link type="primary" @click="router.push('/system/automation-settings')">{{ t('production.plans.viewConfig') }}</el-button>
+          <el-button v-if="automationSettingsPath" link type="primary" @click="openAutomationSettings">{{ t('production.plans.viewConfig') }}</el-button>
         </span>
       </el-alert>
       <el-alert
-        v-else-if="canAutomationSettings"
+        v-else-if="automationSettingsPath"
         class="mt-4"
         type="info"
         :closable="true"
         show-icon
         :title="t('production.plans.enableAutomation')"
       >
-        <el-button link type="primary" @click="router.push('/system/automation-settings')">{{ t('production.plans.goToSettings') }}</el-button>
+        <el-button link type="primary" @click="openAutomationSettings">{{ t('production.plans.goToSettings') }}</el-button>
       </el-alert>
 
       <div class="mt-4 flex items-center gap-2 flex-wrap">
@@ -1027,17 +1027,21 @@ import { systemApi, type UserOut } from '@/api/system'
 import { http } from '@/utils/http'
 import { equipmentOptionLabel, partyOptionLabel } from '@/utils/display'
 import { aiApi, type PlanScheduleOut, type PlanOptimizeOut } from '@/api/ai'
-import { automationApi, type AutomationSettings } from '@/api/automation'
 import { useAuthStore } from '@/stores/auth'
-import { isExtensionLoaded } from '@/utils/extensionLoader'
+import { isExtensionLoaded, getExtensionRoute } from '@/utils/extensionLoader'
 
 const { t } = useI18n()
 const router = useRouter()
 const { label: statusLabel, type: statusTagType } = useStatus('plan')
 const auth = useAuthStore()
 const canAi = computed(() => isExtensionLoaded('ai_scheduling'))
-const canAutomationSettings = computed(() => auth.hasAnyPermission(['setting.manage']))
-const automationSettings = ref<AutomationSettings | null>(null)
+const automationSettingsPath = computed(() =>
+  isExtensionLoaded('production_automation') ? getExtensionRoute('production_automation') : null,
+)
+const automationEnabled = ref(false)
+function openAutomationSettings() {
+  if (automationSettingsPath.value) router.push(automationSettingsPath.value)
+}
 
 const loading = ref(false)
 const releasingId = ref<number | null>(null)
@@ -1893,11 +1897,15 @@ async function loadSuppliers() {
 }
 
 async function loadAutomationHint() {
-  if (!canAutomationSettings.value) return
+  if (!automationSettingsPath.value) return
   try {
-    automationSettings.value = await automationApi.getAutomationSettings()
+    const res = await http.request<{ enabled?: boolean }>({
+      url: '/extensions/production_automation/settings',
+      method: 'GET',
+    })
+    automationEnabled.value = !!res?.enabled
   } catch {
-    automationSettings.value = null
+    automationEnabled.value = false
   }
 }
 

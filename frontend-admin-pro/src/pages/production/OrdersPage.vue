@@ -462,7 +462,6 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { productionApi, type CustomerOut, type OrderDetailOut, type OrderOut } from '@/api/production'
 import { systemApi } from '@/api/system'
 import { codeForSubmit } from '@/utils/code'
-import { formatAutomationFeedback } from '@/utils/automationFeedback'
 import { orderSkuOptionLabel, partyOptionLabel, type OrderSkuOption } from '@/utils/display'
 import { useStatus } from '@/utils/status-maps'
 
@@ -616,13 +615,8 @@ async function onConfirm(orderId: number) {
   if (!ok) return
   confirmingId.value = orderId
   try {
-    const res = await productionApi.confirmOrder(orderId)
-    const autoMsg = formatAutomationFeedback(res)
-    ElMessage.success(
-      autoMsg
-        ? `${t('production.orders.orderApprovedAuto')}${autoMsg}`
-        : t('production.orders.orderApproved'),
-    )
+    await productionApi.confirmOrder(orderId)
+    ElMessage.success(t('production.orders.orderApproved'))
     await reload(false)
   } finally {
     confirmingId.value = null

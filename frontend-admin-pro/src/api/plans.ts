@@ -24,8 +24,6 @@ export type PlanOut = {
   order_code: string | null
   customer_name: string | null
   qty: number
-  /** 保存后是否已入队 Celery 自动化流水线 */
-  pipeline_queued?: boolean
 }
 
 export type PlanOrderOption = {

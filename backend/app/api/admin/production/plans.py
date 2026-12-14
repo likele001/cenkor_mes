@@ -1113,18 +1113,12 @@ def create_api(
         "plan_id": plan.id, "order_id": payload.order_id, "code": plan_code,
     }, actor_id=user.id)
     db.commit()
-    from app.services.production_automation import maybe_trigger_plan_automation
-
-    pipeline_queued = maybe_trigger_plan_automation(db, plan.id, user.id, "plan_created")
-    if pipeline_queued:
-        db.commit()
     row = get_plan_with_order_info(db, plan_id=plan.id)
     if not row:
         raise HTTPException(status_code=500, detail="创建失败")
     plan2, order_code, order_status, customer_name, qty = row
     wo_flag = order_has_work_orders(db, order_id=plan2.order_id)
     out = _out(plan2, order_code, customer_name, qty, has_work_orders=wo_flag, order_status=order_status)
-    out["pipeline_queued"] = pipeline_queued
     return ok(out)
 
 @router.post("/plans/{plan_id}/release", dependencies=[Depends(require_permissions(["plan.manage"]))])
@@ -1192,19 +1186,20 @@ def update_api(
         end_date=payload.end_date,
         work_days=payload.work_days,
         remark=payload.remark)
-    db.commit()
-    from app.services.production_automation import maybe_trigger_plan_automation
+    from app.extension_host.events import event_bus
 
-    pipeline_queued = maybe_trigger_plan_automation(db, plan_id, user.id, "plan_updated")
-    if pipeline_queued:
-        db.commit()
+    event_bus.emit_after_commit(db, "plan.updated", {
+        "plan_id": plan_id,
+        "order_id": payload.order_id,
+        "code": payload.code or plan.code,
+    }, actor_id=user.id)
+    db.commit()
     row2 = get_plan_with_order_info(db, plan_id=plan_id)
     if not row2:
         raise HTTPException(status_code=500, detail="更新失败")
     plan2, order_code, order_status, customer_name, qty = row2
     wo_flag = order_has_work_orders(db, order_id=plan2.order_id)
     out = _out(plan2, order_code, customer_name, qty, has_work_orders=wo_flag, order_status=order_status)
-    out["pipeline_queued"] = pipeline_queued
     return ok(out)
 
 @router.get("/plans/readiness/preview")

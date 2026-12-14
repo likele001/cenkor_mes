@@ -96,14 +96,4 @@ DEFAULT_CRON_JOBS = [
         "cron_month_of_year": "*",
         "cron_day_of_week": "*",
     },
-    {
-        "name": "production-automation-pipeline",
-        "task_name": "production.automation.pipeline",
-        "description": "生产自动化流水线扫描（已到开始日的计划自动排产/发布）",
-        "cron_minute": "*/5",
-        "cron_hour": "*",
-        "cron_day_of_month": "*",
-        "cron_month_of_year": "*",
-        "cron_day_of_week": "*",
-    },
 ]

@@ -26,14 +26,14 @@
       />
 
       <el-alert
-        v-if="automationSettings?.enabled"
+        v-if="automationEnabled"
         class="mt-4"
         type="success"
         :closable="false"
         show-icon
         title="生产自动化已启用：保存本计划可能触发自动排产、下发或派工"
       >
-        <el-button v-if="canAutomationSettings" link type="primary" @click="router.push('/system/automation-settings')">自动化设置</el-button>
+        <el-button v-if="automationSettingsPath" link type="primary" @click="openAutomationSettings">自动化设置</el-button>
       </el-alert>
 
       <el-tabs v-model="activeTab" class="mt-4">
@@ -171,8 +171,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { plansApi, type PlanOrderOption, type PlanForecastOut, type PlanApsStrategyItem } from '@/api/plans'
 import { aiApi, type PlanScheduleOut } from '@/api/ai'
-import { automationApi, type AutomationSettings } from '@/api/automation'
-import { formatAutomationFeedback } from '@/utils/automationFeedback'
+import { isExtensionLoaded, getExtensionRoute } from '@/utils/extensionLoader'
+import { http } from '@/utils/http'
 import { useAuthStore } from '@/stores/auth'
 import { systemApi } from '@/api/system'
 import { codeForSubmit } from '@/utils/code'
@@ -183,8 +183,13 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const canAi = computed(() => false)
-const canAutomationSettings = computed(() => auth.hasAnyPermission(['setting.manage']))
-const automationSettings = ref<AutomationSettings | null>(null)
+const automationSettingsPath = computed(() =>
+  isExtensionLoaded('production_automation') ? getExtensionRoute('production_automation') : null,
+)
+const automationEnabled = ref(false)
+function openAutomationSettings() {
+  if (automationSettingsPath.value) router.push(automationSettingsPath.value)
+}
 const activeTab = ref('basic')
 const apsLoading = ref(false)
 const planForecast = ref<PlanForecastOut | null>(null)
@@ -223,11 +228,15 @@ function riskBarColor(risk: string) {
 }
 
 async function loadAutomationHint() {
-  if (!canAutomationSettings.value) return
+  if (!automationSettingsPath.value) return
   try {
-    automationSettings.value = await automationApi.getAutomationSettings()
+    const res = await http.request<{ enabled?: boolean }>({
+      url: '/extensions/production_automation/settings',
+      method: 'GET',
+    })
+    automationEnabled.value = !!res?.enabled
   } catch {
-    automationSettings.value = null
+    automationEnabled.value = false
   }
 }
 
@@ -383,14 +392,12 @@ async function save() {
     }
     let planId = id.value
     if (isEdit.value) {
-      const updated = await plansApi.updatePlan(id.value, payload)
-      const autoMsg = formatAutomationFeedback(updated)
-      ElMessage.success(autoMsg ? `已更新。${autoMsg}` : '已更新，正在检查齐套与工艺…')
+      await plansApi.updatePlan(id.value, payload)
+      ElMessage.success('已更新，正在检查齐套与工艺…')
     } else {
       const created = await plansApi.createPlan(payload)
       planId = created.id
-      const autoMsg = formatAutomationFeedback(created)
-      ElMessage.success(autoMsg ? `已创建。${autoMsg}` : '已创建，正在检查齐套与工艺…')
+      ElMessage.success('已创建，正在检查齐套与工艺…')
     }
     openReadiness({ planId, goListOnClose: false })
   } finally {

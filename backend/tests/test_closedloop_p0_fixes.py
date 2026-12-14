@@ -398,38 +398,3 @@ def test_auto_dispatch_route_delegates_to_service():
     src = pathlib.Path(inspect.getfile(m)).read_text()
     assert "from app.services.plan_auto_dispatch import execute_auto_dispatch" in src
     assert "ws_load" not in src, "路由里不应再出现派工算法本身"
-
-
-# ────────────────────────── 7. 自动化编排签名 ──────────────────────────
-
-def test_automation_helpers_have_no_tenant_id_params():
-    import app.services.production_automation as m
-
-    for name, fn in inspect.getmembers(m, inspect.isfunction):
-        if not name.startswith(("_", "run_", "precheck_", "auto_", "apply_", "maybe_", "enqueue_", "log_")):
-            continue
-        if fn.__module__ != m.__name__:
-            continue
-        assert "tenant_id" not in inspect.signature(fn).parameters, f"{name} 仍带 tenant_id 形参"
-
-
-def test_maybe_trigger_respects_master_switch(session: Session, plan, monkeypatch):
-    from app.services import production_automation as pa
-
-    calls: list = []
-    monkeypatch.setattr(
-        pa, "enqueue_plan_pipeline",
-        lambda *a, **k: calls.append(a),
-    )
-
-    assert pa.maybe_trigger_plan_automation(session, plan.id, 1) is False
-    assert not calls, "总开关关闭时不能投递任务"
-
-    from app.services.production_automation_settings import save_automation_settings
-
-    save_automation_settings(
-        session, 1,
-        {"enabled": True, "on_plan_saved": {"run_schedule": True}},
-    )
-    assert pa.maybe_trigger_plan_automation(session, plan.id, 1) is True
-    assert calls and list(calls[0]) == [plan.id, 1, "plan_saved"]

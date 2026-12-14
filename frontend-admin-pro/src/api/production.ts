@@ -1533,8 +1533,6 @@ export const productionApi = {
     return http.request<{
       order_id: number
       work_order_count: number
-      automation_plan_id?: number | null
-      automation_pipeline_ran?: boolean
     }>({ url: `/admin/production/orders/${id}/confirm`, method: 'POST' })
   },
   createOrder(data: OrderCreateIn) {

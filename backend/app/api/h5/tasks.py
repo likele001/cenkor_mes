@@ -264,6 +264,10 @@ def submit_report_api(
         "good_qty": good_qty,
         "bad_qty": bad_qty,
         "remark": remark,
+        # 审核自动化扩展需要：照片附件、所属工序与工单（前道驳回拦截用）
+        "attachment_ids": (attachment_ids or "").strip(),
+        "process_id": task.process_id,
+        "work_order_id": task.work_order_id,
     }
     from app.extension_host.events import event_bus
 

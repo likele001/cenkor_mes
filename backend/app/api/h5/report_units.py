@@ -220,18 +220,8 @@ def submit_report_unit_api(
 
     anomaly_suffix = ""
     if payload.anomaly_confirmed:
+        # 员工已确认异常继续提交：留痕走通知与扩展事件总线，核心不再记自动化日志
         anomaly_suffix = "（已确认异常）"
-        from app.crud.automation_log import create_automation_log
-
-        create_automation_log(
-            db,
-            trigger="manual",
-            action="report_anomaly_confirmed",
-            status="success",
-            biz_type="report_unit",
-            biz_id=unit.id,
-            message="用户确认异常后继续提交",
-            created_by=user.id)
     create_notification(
         db,
         user_id=user.id,

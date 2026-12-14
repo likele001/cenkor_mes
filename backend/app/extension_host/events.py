@@ -99,7 +99,9 @@ EVENT_CATALOG: dict[str, dict] = {
     "report.submitting": {
         "phase": Phase.INTERCEPT,
         "payload": {"report_id": "报工ID", "task_id": "任务ID", "task_code": "任务编码",
-                    "report_user_id": "报工人", "good_qty": "合格数", "bad_qty": "不良数", "remark": "备注"},
+                    "report_user_id": "报工人", "good_qty": "合格数", "bad_qty": "不良数", "remark": "备注",
+                    "attachment_ids": "附件ID串（现场照片）", "process_id": "工序ID",
+                    "work_order_id": "工单ID"},
     },
     "report_unit.submitting": {
         "phase": Phase.INTERCEPT,
@@ -124,6 +126,10 @@ EVENT_CATALOG: dict[str, dict] = {
         "phase": Phase.NOTIFY,
         "payload": {"plan_id": "计划ID", "order_id": "订单ID", "code": "计划号"},
     },
+    "plan.updated": {
+        "phase": Phase.NOTIFY,
+        "payload": {"plan_id": "计划ID", "order_id": "订单ID", "code": "计划号"},
+    },
     "plan.auto_scheduled": {
         "phase": Phase.NOTIFY,
         "payload": {"plan_id": "计划ID", "mode": "backward/forward",
@@ -145,7 +151,9 @@ EVENT_CATALOG: dict[str, dict] = {
     "report.submitted": {
         "phase": Phase.NOTIFY,
         "payload": {"report_id": "报工ID", "task_id": "任务ID", "task_code": "任务编码",
-                    "report_user_id": "报工人", "good_qty": "合格数", "bad_qty": "不良数", "remark": "备注"},
+                    "report_user_id": "报工人", "good_qty": "合格数", "bad_qty": "不良数", "remark": "备注",
+                    "attachment_ids": "附件ID串（现场照片）", "process_id": "工序ID",
+                    "work_order_id": "工单ID"},
     },
     "report_unit.submitted": {
         "phase": Phase.NOTIFY,
