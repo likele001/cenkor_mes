@@ -1,12 +1,12 @@
 # Copyright (C) 2026 CenkorMES Project
 # SPDX-License-Identifier: AGPL-3.0
-"""0003_material_issue_warehouse_entry - 领料/退料/入库单（Phase2+Phase4 补迁移）
+"""0003_material_issue_wh_entry - 领料/退料/入库单（Phase2+Phase4 补迁移）
 
 Phase 2（领料/退料+库存成本）与 Phase 4（入库单独立单据化）的表
 最初由 Base.metadata.create_all 自动创建，现补入正式 alembic 迁移链，
 对已有库幂等（checkfirst=True），不动数据。
 
-Revision ID: 0003_material_issue_warehouse_entry
+Revision ID: 0003_material_issue_wh_entry
 Revises: 0002_mrp_subcontract
 Create Date: 2026-08-15
 """
@@ -14,7 +14,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0003_material_issue_warehouse_entry"
+revision = "0003_material_issue_wh_entry"
 down_revision = "0002_mrp_subcontract"
 branch_labels = None
 depends_on = None
