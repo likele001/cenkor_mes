@@ -313,6 +313,13 @@ curl -s -X POST http://127.0.0.1:8000/api/auth/login \
 docker exec cenkor_mes-celery-worker-1 celery -A app.celery_app inspect ping
 ```
 
+上面五项是手点版；要一次性跑完（版本一致性、迁移版本、存储可写、Celery 活性、
+关键配置）用自检脚本，它会自动识别 Docker / 裸装两种形态：
+
+```bash
+bash scripts/post-deploy-check.sh        # 有 FAIL 时退出码 1，可直接接监控
+```
+
 然后登录后台补基础数据：产品 / 工序 / 工价 → 客户 → 订单 → 工单 → 派工 → 扫码报工。
 
 #### 日常运维
