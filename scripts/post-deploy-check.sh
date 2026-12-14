@@ -129,23 +129,34 @@ fi
 # 大屏实时推送：入口 nginx 有没有转发 Upgrade 头，只能从入口探——直连后端永远通。
 # 用假 token 握手：403/401 说明路由在、鉴权先拒（正常）；404 说明请求被当成普通 GET
 # 打到了 websocket 路由之外（入口 nginx 缺 /api/ws/ 段）。
-if [ "${IN_DOCKER}" = "1" ]; then
-    admin_port="8080"
-    if [ -f "${ROOT}/.env" ]; then
-        parsed_admin="$(grep -E '^[[:space:]]*WEB_ADMIN_PORT[[:space:]]*=' "${ROOT}/.env" | tail -n 1 | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*#.*$//' | tr -d "\"'")"
-        [ -n "${parsed_admin}" ] && admin_port="${parsed_admin}"
+# 必须 --http1.1：HTTP/2 下 Upgrade/Connection 属于禁用头，nginx 会把它当普通 GET 转发，
+# 入口配得再对也返回 404（本机实测误判过一次，怀疑入口前先确认这里）。
+# 裸装默认探本机端口；要验真实入口（https + 反代 + 301）用
+#   CENKORMES_ENTRY_URL=https://admin.mes.cenkor.site bash scripts/post-deploy-check.sh
+ws_target="${CENKORMES_ENTRY_URL:-}"
+if [ -z "${ws_target}" ]; then
+    if [ "${IN_DOCKER}" = "1" ]; then
+        admin_port="8080"
+        if [ -f "${ROOT}/.env" ]; then
+            parsed_admin="$(grep -E '^[[:space:]]*WEB_ADMIN_PORT[[:space:]]*=' "${ROOT}/.env" | tail -n 1 | sed -E 's/^[^=]*=[[:space:]]*//; s/[[:space:]]*#.*$//' | tr -d "\"'")"
+            [ -n "${parsed_admin}" ] && admin_port="${parsed_admin}"
+        fi
+        ws_target="http://127.0.0.1:${admin_port}"
+    else
+        ws_target="http://127.0.0.1:${port}"
     fi
-    ws_probe="$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
-        -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
-        -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
-        "http://127.0.0.1:${admin_port}/api/ws/dashboard?token=probe" 2>/dev/null)"
-    case "${ws_probe}" in
-        401 | 403) pass "大屏 WebSocket 入口可达（HTTP ${ws_probe}，假 token 被拒属正常）" ;;
-        404) fail "大屏 WebSocket 握手 404——入口 nginx 缺 /api/ws/ 的 Upgrade 转发，大屏实时推送不可用" ;;
-        000 | "") skip "管理后台端口 ${admin_port} 未监听，跳过大屏 WebSocket 探测" ;;
-        *) warn "大屏 WebSocket 探测返回 HTTP ${ws_probe}（非 404，多半是入口反代差异）" ;;
-    esac
 fi
+ws_target="${ws_target%/}"
+ws_probe="$(curl -s -o /dev/null -w '%{http_code}' --http1.1 --max-time 8 \
+    -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+    -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
+    "${ws_target}/api/ws/dashboard?token=probe" 2>/dev/null)"
+case "${ws_probe}" in
+    401 | 403) pass "大屏 WebSocket 入口可达（${ws_target}，HTTP ${ws_probe}，假 token 被拒属正常）" ;;
+    404) fail "大屏 WebSocket 握手 404（${ws_target}）——入口 nginx 缺 /api/ws/ 的 Upgrade 转发，大屏实时推送不可用" ;;
+    000 | "") skip "${ws_target} 不可达，跳过大屏 WebSocket 探测" ;;
+    *) warn "大屏 WebSocket 探测返回 HTTP ${ws_probe}（非 404，多半是入口反代差异）" ;;
+esac
 
 # ── 2. 数据库迁移版本 ──────────────────────────────────────────────────
 echo "[2/6] 数据库迁移版本"
