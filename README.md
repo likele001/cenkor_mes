@@ -322,6 +322,12 @@ bash scripts/post-deploy-check.sh        # 有 FAIL 时退出码 1，可直接�
 
 然后登录后台补基础数据：产品 / 工序 / 工价 → 客户 → 订单 → 工单 → 派工 → 扫码报工。
 
+> **数据库版本管理**：`DB_AUTO_CREATE=true` 首启按模型建表后，会自动把
+> `alembic_version` 标记为 head（v2.3.11 起），之后 `alembic upgrade head` 可直接用，
+> `alembic current` 也能看出库结构对应哪个版本。
+> 想完全走迁移初始化：`.env` 里设 `DB_AUTO_CREATE=false`，先只起 `mysql redis`，
+> 再 `docker exec -it cenkor_mes-backend-1 alembic upgrade head`，最后起全部服务。
+
 #### 日常运维
 
 ```bash
