@@ -20,6 +20,8 @@
     warehouses: [],
     pickedSku: null,
     qcCur: null,
+    me: null,
+    caps: {},
   };
 
   var $ = function (sel) { return document.querySelector(sel); };
@@ -65,8 +67,11 @@
       body: options.body ? JSON.stringify(options.body) : undefined,
     });
     if (res.status === 401 || res.status === 403) {
-      goLogin();
-      throw new Error('登录已失效');
+      // 403 不一定是登录失效：也可能是这个账号没这个权限，别一律踢回登录
+      if (res.status === 401) { goLogin(); throw new Error('登录已失效'); }
+      var j403 = await res.json().catch(function () { return null; });
+      var m403 = (j403 && (j403.msg || j403.detail)) || '没有该操作权限';
+      throw new Error(typeof m403 === 'string' ? m403 : '没有该操作权限');
     }
     var json = await res.json().catch(function () { return null; });
     if (!json || (json.code !== undefined && json.code !== 200)) {
@@ -74,6 +79,77 @@
       throw new Error(typeof msg === 'string' ? msg : '请求失败');
     }
     return json.data;
+  }
+
+  // ---------- 按后台角色（权限码）决定能看到哪个台 ----------
+  // 前端只负责「显示哪些入口」，真正的拦截在后端：没有权限的接口一定 403。
+  var CAP = {
+    reportView: ['task.view', 'task.manage', 'dispatch.manage', 'report.submit', 'report.view', 'report.audit', 'qc.inspect'],
+    reportSubmit: ['report.submit'],
+    whView: ['warehouse.view', 'warehouse.manage'],
+    whWrite: ['warehouse.manage'],
+    whShip: ['order.manage'],
+    qcView: ['inspection.view', 'inspection.manage', 'inspection.audit'],
+    qcManage: ['inspection.manage'],
+    qcAudit: ['inspection.audit'],
+  };
+
+  function permHit(list) {
+    if (state.me && state.me.is_superuser) return true;
+    var have = (state.me && state.me.permissions) || [];
+    for (var i = 0; i < list.length; i++) {
+      if (have.indexOf(list[i]) >= 0) return true;
+    }
+    return false;
+  }
+
+  async function loadMe() {
+    // 注意路径是 /api/auth/me（不是 /api/v1/auth/me，也不是 /api/admin/auth/me），
+    // 后两个在线上是 404。返回字段是 full_name，不是 name。
+    state.me = await api('/api/auth/me');
+    if (!state.me || typeof state.me.permissions === 'undefined') throw new Error('账号信息返回异常');
+    state.caps = {
+      report: permHit(CAP.reportView),
+      reportSubmit: permHit(CAP.reportSubmit),
+      wh: permHit(CAP.whView),
+      whWrite: permHit(CAP.whWrite),
+      whShip: permHit(CAP.whShip),
+      qc: permHit(CAP.qcView),
+      qcManage: permHit(CAP.qcManage),
+      qcAudit: permHit(CAP.qcAudit),
+    };
+  }
+
+  function applyCaps() {
+    var c = state.caps;
+    var visible = { report: c.report, wh: c.wh, qc: c.qc };
+    $$('.st-nav[data-view]').forEach(function (b) {
+      b.style.display = visible[b.dataset.view] ? '' : 'none';
+    });
+
+    var who = (state.me && (state.me.full_name || state.me.username)) || '当前账号';
+    var roleText = (state.me && state.me.roles && state.me.roles.length) ? state.me.roles.join('/') : '未分配角色';
+    var badge = $('#st-user');
+    badge.textContent = who + ' · ' + roleText;
+    badge.title = '权限码 ' + (((state.me && state.me.permissions) || []).length) + ' 项';
+
+    // 纯工人账号不该看到「管理端」入口（进去也是空菜单）
+    var hasAdmin = permHit(['user.manage', 'system.manage', 'dashboard.view', 'order.manage', 'finance.manage', 'production.manage']);
+    if (!hasAdmin) {
+      var btnAdmin = $('#btn-admin');
+      if (btnAdmin) btnAdmin.style.display = 'none';
+    }
+
+    var first = c.report ? 'report' : c.wh ? 'wh' : c.qc ? 'qc' : '';
+    if (!first) {
+      // 一个台都进不去：直接说清楚，别让人对着空白页发愣
+      $('#st-title').textContent = '没有工位台权限';
+      $('#st-sub').textContent = '当前账号（' + roleText + '）未分配到报工 / 仓库 / 质检任一权限，请联系管理员在角色里勾选';
+      $$('.st-view').forEach(function (v) { v.classList.remove('is-active'); });
+      $$('.st-nav[data-view]').forEach(function (b) { b.classList.add('is-disabled'); });
+      return '';
+    }
+    return first;
   }
 
   // ---------- 导航 ----------
@@ -156,10 +232,12 @@
       '<label>良品数量</label><input id="rp-good" type="number" min="0" value="' + Math.max(0, remain) + '" />' +
       '<label>不良数量</label><input id="rp-bad" type="number" min="0" value="0" />' +
       '<label>备注</label><input id="rp-remark" placeholder="可不填，例如 首件已确认" />' +
-      '<button class="st-primary" id="rp-submit">提交报工 · ' + esc(t.task_code) + '</button>' +
+      (state.caps.reportSubmit
+        ? '<button class="st-primary" id="rp-submit">提交报工 · ' + esc(t.task_code) + '</button>'
+        : '<p class="st-hint" style="color:#fbbf24">当前账号只能看任务，要报工需要在角色里勾「报工提交 report.submit」</p>') +
       '<p class="st-hint">提交后进入审核流程，数量会实时计入任务进度。</p>' +
       '</div></div>';
-    $('#rp-submit').addEventListener('click', submitReport);
+    if (state.caps.reportSubmit) $('#rp-submit').addEventListener('click', submitReport);
   }
 
   async function submitReport() {
@@ -232,7 +310,7 @@
           '<span class="st-tag' + (done ? ' ok' : ' warn') + '">' + (done ? '已入库' : '待入库') + '</span></div>' +
           '<div class="st-item-sub"><span>' + esc(e.warehouse_name || '—') + '</span><span>数量 ' + (e.total_qty || 0) + '</span>' +
           '<span>' + esc(e.source_type || '') + '</span></div>' +
-          (done ? '' : '<div class="st-row-actions"><button class="st-mini" data-confirm="' + e.id + '">确认入库</button></div>') +
+          (done ? '' : (state.caps.whWrite ? '<div class="st-row-actions"><button class="st-mini" data-confirm="' + e.id + '">确认入库</button></div>' : '')) +
           '</div>'
         );
       })
@@ -267,8 +345,8 @@
       .map(function (s) {
         var qty = (s.items || []).reduce(function (a, i) { return a + (i.qty || 0); }, 0);
         var act = '';
-        if (s.status === 'pending') act = '<button class="st-mini" data-ship="' + s.id + '">确认发货</button>';
-        else if (s.status === 'shipped') act = '<button class="st-mini" data-sign="' + s.id + '">客户签收</button>';
+        if (s.status === 'pending' && state.caps.whShip) act = '<button class="st-mini" data-ship="' + s.id + '">确认发货</button>';
+        else if (s.status === 'shipped' && state.caps.whShip) act = '<button class="st-mini" data-sign="' + s.id + '">客户签收</button>';
         return (
           '<div class="st-item">' +
           '<div class="st-item-top"><span class="st-code">' + esc(s.code) + '</span>' +
@@ -336,6 +414,7 @@
   }
 
   async function quickIn() {
+    if (!state.caps.whWrite) { toast('当前账号没有仓库操作权限（warehouse.manage）', true); return; }
     if (!state.pickedSku) { toast('请先搜索并选择物料', true); return; }
     if (!state.pickedSku.sku_id) { toast('该物料没有关联 SKU，无法入账', true); return; }
     var wid = Number($('#in-warehouse').value);
@@ -393,6 +472,10 @@
   function renderQcNew() {
     state.qcCur = null;
     $('#qc-detail-title').textContent = '新建检验单';
+    if (!state.caps.qcManage) {
+      $('#qc-detail').innerHTML = '<div class="st-empty">当前账号只能查看检验单；建单/提交需要「质检管理 inspection.manage」，判定需要「质检审核 inspection.audit」。</div>';
+      return;
+    }
     var typeOpts = qcMeta.types
       .map(function (t) { return '<option value="' + t.value + '">' + esc(t.label) + '</option>'; })
       .join('');
@@ -464,7 +547,7 @@
 
   function renderQcOrder(o) {
     var items = o.items || [];
-    var editable = o.status === 'pending' || o.status === 'draft';
+    var editable = (o.status === 'pending' && state.caps.qcAudit) || (o.status === 'draft' && state.caps.qcManage);
     var rows = items
       .map(function (it, i) {
         var r = it.result || '';
@@ -485,20 +568,23 @@
 
     var footer = '';
     if (o.status === 'draft') {
-      footer = '<button class="st-primary" id="qc-do-submit">提交检验</button>' +
-        '<p class="st-hint">提交后进入待检验，再由质检员逐项录结果判定</p>';
+      footer = state.caps.qcManage
+        ? '<button class="st-primary" id="qc-do-submit">提交检验</button>' +
+          '<p class="st-hint">提交后进入待检验，再由质检员逐项录结果判定</p>'
+        : '<p class="st-hint" style="margin-top:12px">当前账号没有提交权限（inspection.manage）</p>';
     } else if (o.status === 'pending') {
-      footer =
-        '<label style="margin-top:14px">不合格处置方式</label>' +
-        '<select id="qc-handling">' +
-        '<option value="rework">返工</option><option value="return">退货</option>' +
-        '<option value="accept">让步接收</option><option value="scrap">报废</option>' +
-        '</select>' +
-        '<div class="qc-judge">' +
-        '<button class="st-primary" id="qc-pass">全部合格 · 判定接收</button>' +
-        '<button class="st-danger" id="qc-fail">存在不合格 · 判定拒收</button>' +
-        '</div>' +
-        '<p class="st-hint">没勾的项会按「合格」补齐；标了不合格的项会保留。</p>';
+      footer = state.caps.qcAudit
+        ? '<label style="margin-top:14px">不合格处置方式</label>' +
+          '<select id="qc-handling">' +
+          '<option value="rework">返工</option><option value="return">退货</option>' +
+          '<option value="accept">让步接收</option><option value="scrap">报废</option>' +
+          '</select>' +
+          '<div class="qc-judge">' +
+          '<button class="st-primary" id="qc-pass">全部合格 · 判定接收</button>' +
+          '<button class="st-danger" id="qc-fail">存在不合格 · 判定拒收</button>' +
+          '</div>' +
+          '<p class="st-hint">没勾的项会按「合格」补齐；标了不合格的项会保留。</p>'
+        : '<p class="st-hint" style="margin-top:12px">这张单在等判定，但当前账号没有判定权限（inspection.audit），检查项只能看不能改。</p>';
     } else {
       footer = '<p class="st-hint" style="margin-top:14px">该单已' + esc(qcStatusText(o.status)) + '，不可再改。</p>';
     }
@@ -536,6 +622,7 @@
 
   // 先把勾选结果写回单据，再判定——顺序不能反，后端判定会校验必检项是否齐全
   async function saveItemsAndJudge(o, pass) {
+    if (!state.caps.qcAudit) { toast('当前账号没有判定权限（inspection.audit）', true); return; }
     var picks = {};
     $$('#qc-detail .qc-choice').forEach(function (b) {
       if (b.className.indexOf('is-') > 0) picks[b.dataset.seq] = b.dataset.r;
@@ -609,6 +696,15 @@
     if (!state.token) { goLogin(); return; }
     state.base = await resolveBase();
 
+    // 先认人：拉当前账号的角色与权限码，决定这台机器上能看到哪几个台
+    try {
+      await loadMe();
+    } catch (e) {
+      $('#st-title').textContent = '无法读取账号权限';
+      $('#st-sub').textContent = e.message + '（令牌可能已过期，请退出重新登录）';
+      return;
+    }
+
     var clock = function () {
       var d = new Date();
       $('#st-clock').textContent = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
@@ -642,7 +738,9 @@
     $('#btn-quick-in').addEventListener('click', quickIn);
     // 新建检验单的按钮由 renderQcNew() 每次渲染时自己绑定
 
-    setView('report');
+    var first = applyCaps();
+    if (!first) return; // 没有工位台权限，页面已经给出提示
+    setView(first);
   }
 
   // 任何脚本异常都弹出来，别让页面静默空白（工位上没人会开 DevTools）

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CenkorMES 看板激活</title>
+    <title>CenkorMES 客户端连接</title>
     <!--
       激活页：壳内首次启动 / 令牌被吊销时显示。
       内联 <style> 是允许的（CSP 里 style-src 有 unsafe-inline），
@@ -194,6 +194,16 @@
         font-family: Consolas, monospace;
         word-break: break-all;
       }
+      /* 大屏激活区默认收起：多数机器是工位机，不该一上来就要求激活码 */
+      .fold {
+        margin-top: 12px;
+      }
+      .board-box {
+        display: none;
+      }
+      .board-box.is-open {
+        display: block;
+      }
     </style>
   </head>
   <body>
@@ -205,30 +215,38 @@
             <path d="M6 14l3.2-3.4 2.6 2.8L18 7.5" />
           </svg>
         </div>
-        <h1>CenkorMES 看板激活</h1>
+        <h1>CenkorMES 工位机</h1>
       </div>
       <p class="sub">
-        输入服务器地址与管理员生成的激活码。<br />
-        激活码与本机绑定，换机后需重新生成。
+        填写服务器地址即可进入工位台，用你的账号登录。<br />
+        报工、收发货、质检都在这一台机器上。
       </p>
 
       <label for="server">服务器地址</label>
-      <input id="server" type="text" placeholder="http://192.168.1.10:8500" autocomplete="off" spellcheck="false" />
+      <input id="server" type="text" placeholder="https://admin.mes.cenkor.site" autocomplete="off" spellcheck="false" />
 
-      <label for="code">激活码</label>
-      <input id="code" class="code" type="text" placeholder="8 位激活码" maxlength="12" autocomplete="off" spellcheck="false" />
+      <button id="station">进入工位台</button>
 
-      <label for="name">看板名称（可选）</label>
-      <input id="name" type="text" placeholder="一号车间" autocomplete="off" />
+      <div class="fold">
+        <button id="toggle-board" class="ghost">我是车间大屏 · 用激活码进入</button>
 
-      <button id="submit">激 活</button>
-      <button id="station" class="ghost">工位机模式：只填服务器地址，用账号登录</button>
-      <div id="status" class="status"></div>
+        <div id="board-box" class="board-box">
+          <label for="code">激活码</label>
+          <input id="code" class="code" type="text" placeholder="8 位激活码" maxlength="12" autocomplete="off" spellcheck="false" />
 
-      <div class="hint">
-        激活码在管理端「系统 → 看板设备」里创建，有效期 30 天。<br />
-        找不到入口时，可用管理员账号登录管理后台后访问 /api/admin/desktop/devices 接口。
+          <label for="name">看板名称（可选）</label>
+          <input id="name" type="text" placeholder="一号车间" autocomplete="off" />
+
+          <button id="submit">激活并进入大屏</button>
+
+          <p class="hint" style="margin-top:16px;padding-top:0;border:none">
+            激活码在管理端「看板设备」页生成，明文只显示一次。<br />
+            激活后本机长期免登录；令牌只读、可远程吊销。
+          </p>
+        </div>
       </div>
+
+      <div id="status" class="status"></div>
       <div id="meta" class="meta"></div>
     </div>
     <script src="/activate.js"></script>

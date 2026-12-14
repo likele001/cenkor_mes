@@ -120,3 +120,96 @@ html.desktop-shell body {
 html.desktop-shell img {
   -webkit-touch-callout: none;
 }
+/* ============================================================
+   11. 自绘标题栏（对应 desktop-shell.js 第 7 段）
+   系统标题栏在暗色主题/远程桌面下会画出文字却不出按钮，
+   所以按钮一律自己画，这里只负责长得像 Windows。
+   ============================================================ */
+html.desktop-shell {
+  --station-titlebar-h: 34px;
+}
+
+html.desktop-shell body {
+  padding-top: var(--station-titlebar-h) !important;
+  box-sizing: border-box !important;
+  height: 100% !important;
+}
+
+/* 大屏页是 position:fixed inset:0，会盖住标题栏，必须让出 34px */
+html.desktop-shell .tv-dashboard {
+  top: var(--station-titlebar-h) !important;
+}
+
+/* 全屏高度的页面容器相应减掉标题栏 */
+html.desktop-shell .min-h-screen {
+  min-height: calc(100vh - var(--station-titlebar-h)) !important;
+}
+html.desktop-shell .h-screen {
+  height: calc(100vh - var(--station-titlebar-h)) !important;
+}
+
+.station-titlebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--station-titlebar-h, 34px);
+  z-index: 2147483000;
+  display: flex;
+  align-items: stretch;
+  background: #0d1524;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif;
+}
+
+.station-titlebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 14px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.4px;
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+.station-titlebar-brand svg {
+  color: #2dd4bf;
+}
+
+.station-titlebar-drag {
+  flex: 1;
+  min-width: 40px;
+  -webkit-app-region: drag;
+}
+
+.station-titlebar-actions {
+  display: flex;
+  flex-shrink: 0;
+}
+.station-titlebar-actions button {
+  width: 46px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  color: #cbd5e1;
+  cursor: default;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+.station-titlebar-actions button:hover {
+  background: rgba(148, 163, 184, 0.14);
+  color: #f1f5f9;
+}
+.station-titlebar-actions button:active {
+  background: rgba(148, 163, 184, 0.22);
+}
+.station-titlebar-actions button.is-close:hover {
+  background: #e81123;
+  color: #fff;
+}

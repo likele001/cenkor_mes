@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CenkorMES 看板设备</title>
+    <link rel="stylesheet" href="/desktop-devices.css" />
+  </head>
+  <body>
+    <div class="dd">
+      <header class="dd-head">
+        <div>
+          <h1>看板设备</h1>
+          <p>车间大屏的长期只读令牌在这里发放。激活码明文只显示一次，请当场复制。</p>
+        </div>
+        <a class="dd-back" href="/index.html#/dashboard">返回管理端</a>
+      </header>
+
+      <section class="dd-card">
+        <h2>发放新激活码</h2>
+        <div class="dd-form">
+          <div class="dd-field">
+            <label for="new-name">设备名称</label>
+            <input id="new-name" placeholder="一号车间大屏" maxlength="64" />
+          </div>
+          <div class="dd-field">
+            <label for="new-days">有效期（天）</label>
+            <input id="new-days" type="number" min="1" max="365" value="30" />
+          </div>
+          <div class="dd-field dd-grow">
+            <label for="new-remark">备注</label>
+            <input id="new-remark" placeholder="装在哪块屏上、谁负责" maxlength="255" />
+          </div>
+          <button id="btn-create" class="dd-primary">生成激活码</button>
+        </div>
+
+        <div id="code-box" class="dd-code">
+          <div class="dd-code-label">新激活码（关闭即失效，无法再查）</div>
+          <div class="dd-code-value" id="code-value">--------</div>
+          <div class="dd-code-actions">
+            <button id="btn-copy" class="dd-ghost">复制</button>
+            <span id="code-meta" class="dd-muted"></span>
+          </div>
+        </div>
+      </section>
+
+      <section class="dd-card">
+        <div class="dd-card-head">
+          <h2>已发设备</h2>
+          <button id="btn-reload" class="dd-ghost">刷新</button>
+        </div>
+        <div id="list" class="dd-list"></div>
+      </section>
+    </div>
+
+    <div id="toast" class="dd-toast"></div>
+    <script src="/desktop-devices.js"></script>
+  </body>
+</html>

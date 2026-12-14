@@ -146,9 +146,10 @@
         return invoke('board_config_save', { cfg: cfg })
       })
       .then(function () {
-        setStatus('已保存，正在进入客户端…', 'ok')
+        setStatus('已保存，正在进入工位台…', 'ok')
         setTimeout(function () {
-          location.replace('/index.html#/dashboard')
+          // 工位机的落地页是 station.html（三个工位台），不是完整管理端
+          location.replace('/station.html')
         }, 500)
       })
       .catch(function (e) {
@@ -157,13 +158,29 @@
   }
 
   if (stationEl) stationEl.addEventListener('click', saveStation)
+
+  // 大屏激活区默认收起；展开后才聚焦激活码输入框
+  var boardBox = document.getElementById('board-box')
+  var toggleEl = document.getElementById('toggle-board')
+  if (toggleEl && boardBox) {
+    toggleEl.addEventListener('click', function () {
+      var open = boardBox.classList.toggle('is-open')
+      toggleEl.textContent = open ? '收起（我是工位机）' : '我是车间大屏 · 用激活码进入'
+      if (open) codeEl.focus()
+    })
+  }
+
   submitEl.addEventListener('click', activate)
-  ;[serverEl, codeEl, nameEl].forEach(function (el) {
+  // 工位机路径最常用：服务器地址回车即进
+  serverEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') saveStation()
+  })
+  ;[codeEl, nameEl].forEach(function (el) {
     el.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') activate()
     })
   })
 
-  // 大屏通常没有键盘：自动聚焦激活码，插扫码枪可直接扫
-  codeEl.focus()
+  // 默认聚焦服务器地址（工位机是常态，大屏才需要激活码）
+  serverEl.focus()
 })();
