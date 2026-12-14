@@ -164,7 +164,7 @@ def _ensure_default_admin(db: Session) -> None:
 
 
 def _stamp_alembic_head_if_fresh() -> None:
-    """create_all 建完表后补一条 alembic 版本记录（已有记录时不动）。
+    """create_all 建完表后补一条 alembic 版本记录（已有有效记录时不动）。
 
     为什么需要：DB_AUTO_CREATE 直接按模型建表，库里没有 alembic_version。
     后续任何 `alembic upgrade head` 都会从 base 重放整条链（在已有数据的库上
@@ -177,13 +177,8 @@ def _stamp_alembic_head_if_fresh() -> None:
         from alembic import command
         from alembic.config import Config
         from alembic.runtime.migration import MigrationContext
+        from alembic.script import ScriptDirectory
         from sqlalchemy import inspect
-
-        insp = inspect(engine)
-        if "alembic_version" in insp.get_table_names():
-            with engine.connect() as conn:
-                if MigrationContext.configure(conn).get_current_revision():
-                    return
 
         backend_dir = Path(__file__).resolve().parent.parent
         ini = backend_dir / "alembic.ini"
@@ -193,6 +188,31 @@ def _stamp_alembic_head_if_fresh() -> None:
         cfg = Config(str(ini))
         cfg.set_main_option("script_location", str(backend_dir / "alembic"))
         cfg.set_main_option("sqlalchemy.url", settings.DB_URL)
+
+        current = None
+        insp = inspect(engine)
+        if "alembic_version" in insp.get_table_names():
+            with engine.connect() as conn:
+                current = MigrationContext.configure(conn).get_current_revision()
+
+        if current:
+            # 迁移链重排过（例：crm 迁移从 0029 顺延为 0030），库里可能留着链上
+            # 已不存在的 id。这种记录会让 alembic 任何命令在解析当前版本时就失败
+            # —— 连 stamp 都拒绝执行，只能靠 purge 覆盖。
+            try:
+                known = {
+                    rev.revision for rev in ScriptDirectory.from_config(cfg).walk_revisions()
+                }
+            except Exception:  # 读不到脚本目录就按现状放过，别乱改记录
+                known = set()
+            if known and current not in known:
+                command.stamp(cfg, "head", purge=True)
+                logger.warning(
+                    "alembic_version 指向已不存在的 %s（迁移链已重排），已按现有表结构改写为 head",
+                    current,
+                )
+            return
+
         command.stamp(cfg, "head")
         logger.info("已按现有表结构把 alembic 版本标记为 head，后续可直接 upgrade")
     except Exception as exc:  # 标记失败不该拦住服务启动
