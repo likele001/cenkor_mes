@@ -1,6 +1,6 @@
 # Copyright (C) 2026 CenkorMES Project
 # SPDX-License-Identifier: AGPL-3.0
-"""0029_crm_adapter_tables - 把 crm_adapter 三张表纳入迁移链
+"""0030_crm_adapter_tables - 把 crm_adapter 三张表纳入迁移链
 
 crm_adapter 的模型在 app/integration 下，不在 app/models 包里，原来只靠
 启动时 create_all 建表，迁移链里一张都没有。后果有两个：
@@ -15,8 +15,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = "0029_crm_adapter_tables"
-down_revision = "0028_spc_spec_limits"
+revision = "0030_crm_adapter_tables"
+down_revision = "0029_board_devices"
 branch_labels = None
 depends_on = None
 
