@@ -552,12 +552,16 @@ alembic upgrade head
 **不需要 `npm run build`**：包内已经是构建好的 `dist`。这一点和旧文档不同——
 旧流程要求每台机器都装 node，内网环境经常卡在这里。
 
-Docker 部署则：`docker compose pull`（或 `docker compose build`）→ 进 backend 容器
-`alembic upgrade head` → `docker compose up -d`。
+Docker 部署则：`git pull` →
+（含改列/索引等迁移时：先 `docker compose build backend && docker compose run --rm backend alembic upgrade head`）→
+`docker compose up -d --build`（三个应用服务都是本地 `build:`，没有可拉的 registry 镜像，
+`docker compose pull` 只会更新 mysql/redis 基础镜像）→
+带叠加文件重建 Celery：`docker compose -f docker-compose.yml -f docker-compose.celery.yml up -d --force-recreate celery-worker celery-beat`。
+默认 `DB_AUTO_CREATE=true` 时启动会自动补新表并标记 alembic head（纯新增表无需手工迁移）。
 
 ### 8.4 关键注意事项
 
-- **先迁移、后启动**：生产 `DB_AUTO_CREATE` 建议保持 `false`（本仓库默认已改），schema 完全由 alembic 权威管理。若为 `true`，新后端启动时 `create_all` 会抢在新迁移前建表，导致 `alembic upgrade head` 报 `1050 Table already exists`。
+- **先迁移、后启动**：生产若完全由 alembic 管 schema，在 `.env` 里设 `DB_AUTO_CREATE=false`（`docker-compose.yml` 默认是 `true`，为开箱即用）；若为 `true`，新后端启动时 `create_all` 会抢在新迁移前建表，导致 `alembic upgrade head` 报 `1050 Table already exists`。升级含改列/索引的版本时，先用新镜像执行迁移再启动。
 - **全新安装**：首次部署需先跑 `alembic upgrade head` 建表（或临时置 `DB_AUTO_CREATE=true` 启动一次建表后再改回 `false`）。
 - **迁移不可跳**：`alembic upgrade head` 会按序补齐所有中间版本迁移，无需逐版升级；升级前务必先备份。
 - **回滚**：数据库用备份 dump 恢复；代码**重新安装上一个版本的产品包**

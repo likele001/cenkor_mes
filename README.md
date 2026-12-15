@@ -349,8 +349,9 @@ docker compose up -d --build                      # 低配机器加 COMPOSE_PARA
 docker compose -f docker-compose.yml -f docker-compose.celery.yml up -d --force-recreate celery-worker celery-beat
 ```
 
-> 升级后 **Celery 容器必须重建**（`--force-recreate`），否则它继续跑旧镜像里的代码。
-> 这点很容易漏：backend 更新了，定时任务却还在执行旧逻辑。
+> 升级时**必须带上 `docker-compose.celery.yml` 叠加文件**：`celery-worker` / `celery-beat` 只定义在叠加文件里，
+> 只用主 compose 文件操作时它们不在编排范围内，会作为孤儿容器继续跑旧镜像里的代码——这点很容易漏。
+> 带上叠加文件后 `up -d` 会按新镜像自动重建（compose 比较镜像 ID）；`--force-recreate` 只是保险，不是必需。
 
 升级前建议先备份数据库：
 
@@ -396,7 +397,7 @@ docker compose up -d
 | 关于页点「立即升级」报「服务器错误」 | 旧版本在 Docker 里执行 git 命令失败（镜像没有 git）。升级到 v2.3.13+ 即可：Docker 部署会明确提示改用镜像升级，不再报 500 |
 | `/api/health` 的 `build`/`version` 是 `unknown` | 镜像里缺 `VERSION` 文件（旧版本镜像）。升级到包含 `COPY VERSION /VERSION` 的版本即可 |
 | 定时任务不执行 / 薪资批量补漏无反应 | 没起 Celery worker 与 beat，见第 8 步 |
-| 升级后定时任务行为没变 | Celery 容器还在跑旧镜像。`up -d --force-recreate celery-worker celery-beat` |
+| 升级后定时任务行为没变 | 多半是漏了 celery 叠加文件，celery 容器仍跑旧镜像。重建：`docker compose -f docker-compose.yml -f docker-compose.celery.yml up -d --force-recreate celery-worker celery-beat` |
 | 手机扫码打不开 | `.env` 的 `PUBLIC_BASE_URL` / `H5_PUBLIC_BASE_URL` 还是 `localhost`，改成服务器实际地址后 `docker compose up -d` |
 
 ---
@@ -431,7 +432,7 @@ docker compose up -d
 
 | 部署形态 | 升级方式 |
 |---|---|
-| Docker（推荐） | 换镜像：`docker compose pull && docker compose up -d`；自建镜像先 `docker compose build` 再 `up -d`。**不要用界面上的「在线升级」**——代码在镜像里，写进容器的文件会在容器重建后丢失，界面对 Docker 部署已禁用该按钮 |
+| Docker（推荐） | 拉代码重建：`git pull` → `docker compose up -d --build`（低配加 `COMPOSE_PARALLEL_LIMIT=1`）→ 带叠加文件重建 celery：`docker compose -f docker-compose.yml -f docker-compose.celery.yml up -d --force-recreate celery-worker celery-beat`。三个应用服务都是本地 `build:`、没有可拉的 registry 镜像，`docker compose pull` 只会更新 mysql/redis 基础镜像。**不要用界面上的「在线升级」**——代码在镜像里，写进容器的文件会在容器重建后丢失，界面对 Docker 部署已禁用该按钮 |
 | 裸装 / 面板托管 | 关于页「在线升级」可用：artifact 模式下载 Release 产物包、校验 SHA256、自动备份数据库、重启并健康校验；也可手动 `git pull`（或解包）→ `alembic upgrade head` → 重启 |
 
 升级前先跑 `bash scripts/post-deploy-check.sh` 留一份基线，升级后再跑一次确认全 PASS。
