@@ -483,6 +483,8 @@ export default {
     "openMenu": "Open menu",
     "collapseSidebar": "Collapse sidebar",
     "toggleTheme": "Toggle theme",
+    "skin": "Theme color",
+    "skinInUse": "In use",
     "personalCenter": "Profile",
     "logout": "Logout",
     "saasSubtitle": "SaaS Operations",

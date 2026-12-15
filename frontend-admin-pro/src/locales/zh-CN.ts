@@ -530,6 +530,8 @@ export default {
     openMenu: '打开菜单',
     collapseSidebar: '折叠侧栏',
     toggleTheme: '切换主题',
+    skin: '切换配色',
+    skinInUse: '使用中',
     personalCenter: '个人中心',
     logout: '退出',
     saasSubtitle: 'SaaS 运营后台',

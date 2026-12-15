@@ -2580,6 +2580,8 @@ export default {
     "openMenu": "메뉴 열기",
     "collapseSidebar": "사이드바 접기",
     "toggleTheme": "테마 전환",
+    "skin": "색상 테마",
+    "skinInUse": "사용 중",
     "personalCenter": "마이페이지",
     "logout": "종료",
     "saasSubtitle": "SaaS 운영 백오피스",

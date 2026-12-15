@@ -66,7 +66,7 @@
           </el-col>
           <el-col :xs="24" :sm="12" :md="8" :lg="6" class="mb-4">
             <div class="stat-card tone-blue admin-interactive">
-              <div class="stat-icon-wrap bg-[#ecf5ff] text-[#409eff]">
+              <div class="stat-icon-wrap bg-[var(--brand-primary-weak)] text-[var(--brand-primary)]">
                 <el-icon :size="20"><PieChart /></el-icon>
               </div>
               <div class="stat-label">{{ t('home.todayYieldRate') }}</div>
@@ -93,7 +93,7 @@
           </el-col>
           <el-col :xs="24" :sm="12" :md="8" :lg="6" class="mb-4">
             <div class="stat-card tone-blue admin-interactive">
-              <div class="stat-icon-wrap bg-[#ecf5ff] text-[#409eff]">
+              <div class="stat-icon-wrap bg-[var(--brand-primary-weak)] text-[var(--brand-primary)]">
                 <el-icon :size="20"><Document /></el-icon>
               </div>
               <div class="stat-label">{{ t('home.ordersTotalConfirmed') }}</div>
@@ -202,7 +202,7 @@
           <div v-for="(m, i) in aiMessages" :key="i" :class="m.role === 'user' ? 'text-right' : ''">
             <div
               class="inline-block max-w-[90%] rounded-lg px-3 py-2 text-sm whitespace-pre-wrap"
-              :class="m.role === 'user' ? 'bg-[#409eff] text-white' : 'bg-zinc-100 text-zinc-800'"
+              :class="m.role === 'user' ? 'bg-[var(--brand-primary)] text-white' : 'bg-zinc-100 text-zinc-800'"
             >
               {{ m.content }}
             </div>
@@ -251,6 +251,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { brandColor, brandColorLight } from '@/utils/themeColor'
+import { useAdminSkin } from '@/composables/useAdminSkin'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
@@ -465,7 +467,10 @@ function formatMoney(v: number | null | undefined) {
   return v.toFixed(2)
 }
 
+const { skin } = useAdminSkin()
+
 const trendOption = computed(() => {
+  void skin.value // 换配色后重算图表颜色
   const data = charts.value?.daily_trend
   if (!data || data.length === 0) return null
   const dates = data.map((d) => d.date.slice(5))
@@ -487,9 +492,9 @@ const trendOption = computed(() => {
         type: 'line' as const,
         data: goodQty,
         smooth: true,
-        lineStyle: { color: '#93c5fd', width: 2 },
-        itemStyle: { color: '#409eff' },
-        areaStyle: { color: 'rgba(147, 197, 253, 0.25)' },
+        lineStyle: { color: brandColorLight(3), width: 2 },
+        itemStyle: { color: brandColor() },
+        areaStyle: { color: brandColor(0.16) },
       },
       {
         name: t('home.badQty'),

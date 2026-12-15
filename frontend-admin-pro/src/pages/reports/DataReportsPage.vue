@@ -175,6 +175,8 @@
 <script setup lang="ts">
 import AdminPage from '@/components/admin/AdminPage.vue'
 import { computed, onMounted, ref } from 'vue'
+import { brandColor } from '@/utils/themeColor'
+import { useAdminSkin } from '@/composables/useAdminSkin'
 import { useI18n } from 'vue-i18n'
 import { useExport } from '@/composables/useExport'
 import {
@@ -242,7 +244,10 @@ function severityLabel(severity: string) {
   return map[severity] || severity
 }
 
+const { skin } = useAdminSkin()
+
 const productionPieOption = computed(() => {
+  void skin.value
   const p = production.value
   if (!p || (p.good_qty === 0 && p.bad_qty === 0)) return null
   const goodLabel = t('reports.goodQty')
@@ -259,7 +264,7 @@ const productionPieOption = computed(() => {
         label: { show: true, formatter: '{b}\n{d}%' },
         emphasis: { label: { show: true, fontSize: 14 } },
         data: [
-          { value: p.good_qty, name: goodLabel, itemStyle: { color: '#409eff' } },
+          { value: p.good_qty, name: goodLabel, itemStyle: { color: brandColor() } },
           { value: p.bad_qty, name: badLabel, itemStyle: { color: '#f56c6c' } },
         ],
       },
@@ -300,6 +305,7 @@ const yieldGaugeOption = computed(() => {
 })
 
 const rankChartOption = computed(() => {
+  void skin.value
   const data = processRank.value
   if (!data || data.length === 0) return null
   const prefix = t('reports.processPrefix')
@@ -320,7 +326,7 @@ const rankChartOption = computed(() => {
         type: 'bar' as const,
         data: good,
         barWidth: 10,
-        itemStyle: { color: '#409eff', borderRadius: [0, 4, 4, 0] },
+        itemStyle: { color: brandColor(), borderRadius: [0, 4, 4, 0] },
       },
       {
         name: badLabel,
@@ -353,9 +359,9 @@ const trendChartOption = computed(() => {
         type: 'line' as const,
         data: good,
         smooth: true,
-        lineStyle: { color: '#409eff', width: 2 },
-        itemStyle: { color: '#409eff' },
-        areaStyle: { color: 'rgba(64,158,255,0.08)' },
+        lineStyle: { color: brandColor(), width: 2 },
+        itemStyle: { color: brandColor() },
+        areaStyle: { color: brandColor(0.1) },
       },
       {
         name: badLabel,

@@ -9,6 +9,7 @@ import 'element-plus/es/components/message-box/style/css'
 import 'element-plus/theme-chalk/dark/css-vars.css'
 import { createPinia } from 'pinia'
 import { initAdminTheme } from '@/composables/useAdminTheme'
+import { initAdminSkin } from '@/composables/useAdminSkin'
 import { i18n } from '@/locales'
 import './style.css'
 import App from './App.vue'
@@ -23,6 +24,7 @@ import {
 } from '@/utils/desktop'
 
 initAdminTheme()
+initAdminSkin()
 installChunkReloadHandlers()
 
 // 扩展宿主运行时：暴露共享 Vue + Element Plus 组件、请求/提示桥，并安装插件注册桥。

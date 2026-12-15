@@ -83,6 +83,25 @@
               <el-icon :size="18"><QuestionFilled /></el-icon>
             </el-button>
           </el-tooltip>
+          <el-dropdown trigger="click" @command="setSkin">
+            <el-button type="primary" link class="!px-2" :aria-label="t('layout.skin')">
+              <el-icon :size="18"><Brush /></el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-for="s in skins" :key="s.key" :command="s.key">
+                  <span
+                    class="inline-block w-3 h-3 rounded-full mr-2 align-middle"
+                    :style="{ background: s.primary }"
+                  />
+                  {{ s.name }}
+                  <span v-if="skin === s.key" class="ml-2 text-xs text-[var(--el-color-primary)]">
+                    {{ t('layout.skinInUse') }}
+                  </span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <el-tooltip :content="isDark ? t('common.lightMode') : t('common.darkMode')" placement="bottom">
             <el-button type="primary" link class="!px-2" :aria-label="t('layout.toggleTheme')" @click="toggleTheme">
               <el-icon :size="18"><Sunny v-if="isDark" /><Moon v-else /></el-icon>
@@ -151,6 +170,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import {
   ArrowRight,
+  Brush,
   ChatDotRound,
   Expand,
   Fold,
@@ -163,6 +183,7 @@ import {
 import AdminBrand from '@/components/AdminBrand.vue'
 import MenuSearchPalette from '@/components/MenuSearchPalette.vue'
 import { useAdminTheme } from '@/composables/useAdminTheme'
+import { useAdminSkin } from '@/composables/useAdminSkin'
 import { useSidebarCollapse } from '@/composables/useSidebarCollapse'
 import { useAuthStore } from '@/stores/auth'
 import AppMenu from '@/layouts/AppMenu.vue'
@@ -177,6 +198,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const { toggleTheme, isDark } = useAdminTheme()
+const { skin, skins, setSkin } = useAdminSkin()
 const { collapsed, toggleCollapse } = useSidebarCollapse()
 const menuSearch = useMenuSearchStore()
 

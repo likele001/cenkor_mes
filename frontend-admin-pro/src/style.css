@@ -32,20 +32,25 @@
   --admin-sider-border: #ebeef5;
   --admin-header-bg: #ffffff;
   --admin-header-border: rgba(0, 0, 0, 0.06);
-  --admin-brand-mark-bg: #ecf5ff;
-  --admin-brand-mark-border: #d9ecff;
+  --admin-brand-mark-bg: var(--brand-primary-weak);
+  --admin-brand-mark-border: var(--brand-primary-line);
   --admin-brand-mark-text: var(--el-color-primary);
   --admin-brand-title: #303133;
   --admin-brand-subtitle: #909399;
   --admin-sider-width: 240px;
   --admin-sider-collapsed-width: 64px;
 
-  --el-color-primary: #409eff;
-  --el-color-primary-light-3: #79bbff;
-  --el-color-primary-light-5: #a0cfff;
-  --el-color-primary-light-7: #c6e2ff;
-  --el-color-primary-light-9: #ecf5ff;
-  --el-color-primary-dark-2: #337ecc;
+  /* 品牌主色：useAdminSkin 在运行时按皮肤覆盖--brand-*，EP 主色一族全部由它派生 */
+  --brand-primary: #0f6f8f;
+  --brand-primary-hover: #0d5c76;
+  --brand-primary-weak: #e8f3f7;
+  --brand-primary-line: #bfdbe3;
+  --el-color-primary: var(--brand-primary);
+  --el-color-primary-light-3: #4e97ac;
+  --el-color-primary-light-5: #86bcc9;
+  --el-color-primary-light-7: var(--brand-primary-line);
+  --el-color-primary-light-9: var(--brand-primary-weak);
+  --el-color-primary-dark-2: var(--brand-primary-hover);
 
   --el-border-radius-base: 8px;
   --el-border-radius-small: 6px;
@@ -82,7 +87,7 @@
   --el-table-bg-color: #ffffff;
   --el-table-header-bg-color: #f5f7fa;
   --el-table-tr-bg-color: #ffffff;
-  --el-table-row-hover-bg-color: #ecf5ff;
+  --el-table-row-hover-bg-color: var(--brand-primary-weak);
   --el-table-border-color: var(--el-border-color-light);
   border-radius: var(--el-border-radius-base);
   overflow: hidden;
@@ -187,7 +192,7 @@
   --el-menu-bg-color: #ffffff;
   --el-menu-hover-bg-color: #f5f7fa;
   --el-menu-text-color: #606266;
-  --el-menu-active-color: #409eff;
+  --el-menu-active-color: var(--brand-primary);
   border-right: none !important;
   background: #ffffff !important;
 }
@@ -215,12 +220,12 @@
 
 .admin-sider-menu .el-menu-item:hover {
   background-color: #f5f7fa !important;
-  color: #409eff !important;
+  color: var(--brand-primary) !important;
 }
 
 .admin-sider-menu .el-menu-item.is-active {
-  background-color: rgba(64, 158, 255, 0.08) !important;
-  color: #409eff !important;
+  background-color: var(--brand-primary-weak) !important;
+  color: var(--brand-primary) !important;
   font-weight: 600;
   box-shadow: none;
 }
@@ -255,11 +260,11 @@
 
 .admin-breadcrumb .el-breadcrumb__inner a:hover,
 .admin-breadcrumb .el-breadcrumb__inner.is-link:hover {
-  color: #409eff;
+  color: var(--brand-primary);
 }
 
 .admin-breadcrumb .breadcrumb-current {
-  color: #409eff;
+  color: var(--brand-primary);
   font-weight: 600;
 }
 
@@ -355,11 +360,11 @@
 }
 
 .admin-shortcut-btn.el-button--default:hover {
-  color: #409eff;
-  border-color: #c6e2ff;
-  background: #ecf5ff;
+  color: var(--brand-primary);
+  border-color: var(--brand-primary-line);
+  background: var(--brand-primary-weak);
   transform: translateY(-1px);
-  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.12);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--brand-primary) 14%, transparent);
 }
 
 /* ═══ 移动端 / 窄屏列表增强（与 AppLayout 1023px 抽屉断点一致）═══ */
@@ -560,8 +565,8 @@ html.dark {
   --admin-sider-border: #2a3142;
   --admin-header-bg: #141821;
   --admin-header-border: rgba(255, 255, 255, 0.06);
-  --admin-brand-mark-bg: rgba(64, 158, 255, 0.15);
-  --admin-brand-mark-border: rgba(64, 158, 255, 0.35);
+  --admin-brand-mark-bg: color-mix(in srgb, var(--brand-primary) 22%, transparent);
+  --admin-brand-mark-border: color-mix(in srgb, var(--brand-primary) 40%, transparent);
   --admin-brand-title: #e5eaf3;
   --admin-brand-subtitle: #a3a6ad;
 
@@ -589,7 +594,7 @@ html.dark .admin-sider-menu .el-menu-item:hover {
 }
 
 html.dark .admin-sider-menu .el-menu-item.is-active {
-  background-color: rgba(64, 158, 255, 0.18) !important;
+  background-color: color-mix(in srgb, var(--brand-primary) 26%, transparent) !important;
 }
 
 html.dark .el-table {
