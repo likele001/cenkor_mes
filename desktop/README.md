@@ -67,18 +67,32 @@ chmod +x desktop/build.sh
 
 官方发行版靠这个做到装机零输入：打包时把地址写死进 exe，安装后激活页自动填好并锁定，现场只需输激活码。
 
+打包脚本默认自动注入 `https://admin.mes.cenkor.site`，正常构建即得零输入包：
+
+```powershell
+.\desktop\build.ps1
+```
+
+```bash
+./desktop/build.sh
+```
+
+换服务器时显式传参覆盖默认值（bash 侧也可用环境变量 `CENKOR_MES_SERVER` 覆盖）；要编「不注入、激活页手填」的开源版，显式传空串：
+
 ```powershell
 .\desktop\build.ps1 -Server https://mes.example.com
+.\desktop\build.ps1 -Server ""
 ```
 
 ```bash
 ./desktop/build.sh -u https://mes.example.com
+./desktop/build.sh -u ""
 ```
 
 实现是编译期常量：`src-tauri/src/cmd.rs` 的 `build_server` 用 `option_env!("CENKOR_MES_SERVER")` 读取，`build.rs` 声明了 `rerun-if-env-changed` 保证改地址会触发重编。由此带来的三条约束：
 
 - 地址和 exe 绑定，换服务器必须重新打包
-- 不传这个参数，编出来的包地址为空，由使用者在激活页手填——开源版就是这个行为
+- 不传参数会自动注入默认官方地址；要编地址为空的包（开源版行为），显式传空串 `-Server ""` / `-u ""`
 - 已激活的机器以本机 `config.json` 保存的地址为准，优先级高于编译期地址
 
 地址值会削掉结尾的 `/`，写 `https://mes.example.com/` 和 `https://mes.example.com` 等价。

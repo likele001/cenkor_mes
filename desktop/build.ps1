@@ -1,15 +1,16 @@
 # CenkorMES 车间客户端 —— Windows 一键构建
 #
 # 用法：
-#   .\desktop\build.ps1                                  正常构建（需手填地址）
-#   .\desktop\build.ps1 -Server https://mes.example.com  把地址编进包，装机零输入
+#   .\desktop\build.ps1                                  正常构建，自动注入 https://admin.mes.cenkor.site
+#   .\desktop\build.ps1 -Server https://mes.example.com  换一个地址编进包
+#   .\desktop\build.ps1 -Server ""                       不注入地址（开源版，激活页手填）
 #   .\desktop\build.ps1 -Version 0.2.0                   同步版本号后构建
 #   .\desktop\build.ps1 -SkipFrontend                    frontend-dist 已就绪，只编壳
 #   .\desktop\build.ps1 -DebugBuild                      出调试包（带符号，体积大）
 [CmdletBinding()]
 param(
     [string]$Version = "",
-    [string]$Server = "",
+    [string]$Server = "https://admin.mes.cenkor.site",
     [switch]$SkipFrontend,
     [switch]$DebugBuild
 )
@@ -75,7 +76,7 @@ if ($Server) {
 }
 else {
     Remove-Item Env:CENKOR_MES_SERVER -ErrorAction SilentlyContinue
-    Write-Host "=== 未指定服务端地址，安装后需在激活页手填 ==="
+    Write-Host "=== 未注入服务端地址（-Server 为空），安装后需在激活页手填 ==="
 }
 
 $profile = if ($DebugBuild) { "debug" } else { "release" }
