@@ -443,5 +443,10 @@
     "version": "v2.3.16",
     "release_date": "2026-12-16",
     "description": "## 新增\n\n- **车间客户端桌面壳源码入库**：`desktop/`（Tauri 2 + Rust），一个壳承担看板（大屏，默认）与工位（`--mode=station`）两种角色，含 kiosk、开机自启、看门狗、设备指纹、本地配置与日志；附 Windows/Linux 一键构建脚本（`build.ps1` / `build.sh`）与 `desktop/README.md`。\n- **构建期注入服务端地址**：`build.ps1 -Server <url>` / `build.sh -u <url>` 编译时写入地址，激活页优先取已保存配置、其次取预置地址（只读锁定），最后才手填；开源版不传参行为不变。新增 `build_server` IPC 命令。\n\n## 优化\n\n- 激活页服务器地址占位符改为通用示例 `https://mes.example.com`，不再写死某个线上域名。\n- 根 README 增加桌面端章节与文档索引；`.gitignore` 补 Rust/Tauri 忽略规则，新增 `.gitattributes` 统一换行。\n\n## 升级影响\n\n无数据库与接口变动，前端仅激活页静态资源更新（已重建 `frontend-admin-pro/dist`）。无需额外迁移，可直接升级。"
+  },
+  {
+    "version": "v2.3.17",
+    "release_date": "2026-12-16",
+    "description": "## 变更\n\n- 桌面端打包脚本默认注入官方服务端地址：`build.ps1` 不传 `-Server`、`build.sh` 不传 `-u` 时自动以 `https://admin.mes.cenkor.site` 作为编译期地址打包，装机后激活页自动预填并锁定，现场只需输入激活码。\n- `build.sh` 支持用环境变量 `CENKOR_MES_SERVER` 覆盖默认地址；显式传空串（`-Server \"\"` / `-u \"\"`）仍可编出不注入地址的开源版包（激活页手填）。\n\n## 升级影响\n\n无数据库、接口与后端运行时变动，仅桌面端构建脚本与说明文档更新。服务端升级非必需，按需直接使用。"
   }
 ]
