@@ -34,6 +34,23 @@ pub fn desktop_info(app: AppHandle) -> DesktopInfo {
     }
 }
 
+/// 构建期注入的默认服务端地址。
+///
+/// 官方发行版打包时设置环境变量 `CENKOR_MES_SERVER=https://你的域名`，
+/// 激活页会自动预填并锁定，现场装机不用手输地址。
+/// 开源版不设这个变量，编出来是空串，由使用者在激活页自行填写。
+///
+/// 是编译期常量，改地址必须重新编译（build.rs 已声明 rerun-if-env-changed）。
+/// 末尾斜杠在这里就削掉，避免前端拼出 `//api/desktop/activate`。
+#[tauri::command]
+pub fn build_server() -> String {
+    option_env!("CENKOR_MES_SERVER")
+        .unwrap_or("")
+        .trim()
+        .trim_end_matches('/')
+        .to_string()
+}
+
 #[tauri::command]
 pub fn board_config_get(app: AppHandle) -> Result<config::AppConfig, String> {
     config::load(&app).map_err(|e| e.to_string())

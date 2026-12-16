@@ -36,6 +36,7 @@ pub fn run() {
         ))
         .invoke_handler(tauri::generate_handler![
             cmd::desktop_info,
+            cmd::build_server,
             cmd::board_config_get,
             cmd::board_config_save,
             cmd::board_token_get,

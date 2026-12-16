@@ -36,14 +36,32 @@
     return String(s || '').trim().replace(/\/+$/, '')
   }
 
-  // ---------- 回填当前配置 ----------
+  // ---------- 回填服务器地址 ----------
+  // 优先级：已保存配置 > 构建期注入的地址 > 留空手填。
+  // 构建期地址来自打包时的 CENKOR_MES_SERVER 环境变量，官方发行版靠它做到装机零输入；
+  // 开源版没设该变量，这里拿到的就是空串，照旧让使用者自己填。
+  function fillBuiltServer() {
+    invoke('build_server')
+      .then(function (s) {
+        if (!s || serverEl.value) return
+        serverEl.value = s
+        serverEl.readOnly = true
+        serverEl.title = '该地址由安装包预置'
+      })
+      .catch(function () {})
+  }
+
   invoke('board_config_get')
     .then(function (cfg) {
       cfg = cfg || {}
-      if (cfg.server_url) serverEl.value = cfg.server_url
+      if (cfg.server_url) {
+        serverEl.value = cfg.server_url
+      } else {
+        fillBuiltServer()
+      }
       if (cfg.board_name) nameEl.value = cfg.board_name
     })
-    .catch(function () {})
+    .catch(function () { fillBuiltServer() })
 
   invoke('desktop_info')
     .then(function (info) {

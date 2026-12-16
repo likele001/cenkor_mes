@@ -1,13 +1,15 @@
 # CenkorMES 车间客户端 —— Windows 一键构建
 #
 # 用法：
-#   .\desktop\build.ps1                      正常构建
-#   .\desktop\build.ps1 -Version 0.2.0       同步版本号后构建
-#   .\desktop\build.ps1 -SkipFrontend        frontend-dist 已就绪，只编壳
-#   .\desktop\build.ps1 -DebugBuild          出调试包（带符号，体积大）
+#   .\desktop\build.ps1                                  正常构建（需手填地址）
+#   .\desktop\build.ps1 -Server https://mes.example.com  把地址编进包，装机零输入
+#   .\desktop\build.ps1 -Version 0.2.0                   同步版本号后构建
+#   .\desktop\build.ps1 -SkipFrontend                    frontend-dist 已就绪，只编壳
+#   .\desktop\build.ps1 -DebugBuild                      出调试包（带符号，体积大）
 [CmdletBinding()]
 param(
     [string]$Version = "",
+    [string]$Server = "",
     [switch]$SkipFrontend,
     [switch]$DebugBuild
 )
@@ -65,6 +67,17 @@ elseif (-not (Test-Path (Join-Path $distDir "index.html"))) {
 }
 
 # ---------- 编译壳 ----------
+# 地址按编译期常量注入（见 src-tauri/src/cmd.rs 的 build_server），
+# 必须和编译在同一个进程环境里设置，否则打出来的包拿不到地址。
+if ($Server) {
+    $env:CENKOR_MES_SERVER = $Server.Trim().TrimEnd('/')
+    Write-Host "=== 注入服务端地址: $env:CENKOR_MES_SERVER ==="
+}
+else {
+    Remove-Item Env:CENKOR_MES_SERVER -ErrorAction SilentlyContinue
+    Write-Host "=== 未指定服务端地址，安装后需在激活页手填 ==="
+}
+
 $profile = if ($DebugBuild) { "debug" } else { "release" }
 Write-Host "=== 编译桌面壳（$profile）==="
 Push-Location $tauriDir

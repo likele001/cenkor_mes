@@ -2,7 +2,8 @@
 # CenkorMES 车间客户端 —— Linux / macOS 一键构建
 #
 # 用法：
-#   ./desktop/build.sh                  正常构建
+#   ./desktop/build.sh                  正常构建（需手填地址）
+#   ./desktop/build.sh -u https://mes.example.com   把地址编进包，装机零输入
 #   ./desktop/build.sh -v 0.2.0         同步版本号后构建
 #   ./desktop/build.sh -s               跳过前端，只编壳（需已有 frontend-dist）
 #   ./desktop/build.sh -d               调试包
@@ -15,15 +16,17 @@ TAURI_DIR="$DESKTOP/src-tauri"
 DIST="$DESKTOP/frontend-dist"
 
 VERSION=""
+SERVER=""
 SKIP_FE=0
 DEBUG=0
 
-while getopts "v:sd" opt; do
+while getopts "v:u:sd" opt; do
   case "$opt" in
     v) VERSION="$OPTARG" ;;
+    u) SERVER="$OPTARG" ;;
     s) SKIP_FE=1 ;;
     d) DEBUG=1 ;;
-    *) echo "用法: $0 [-v 版本号] [-s] [-d]" >&2; exit 1 ;;
+    *) echo "用法: $0 [-v 版本号] [-u 服务器地址] [-s] [-d]" >&2; exit 1 ;;
   esac
 done
 
@@ -61,6 +64,16 @@ elif [ ! -f "$DIST/index.html" ]; then
 fi
 
 # ---------- 编译壳 ----------
+# 地址按编译期常量注入（见 src-tauri/src/cmd.rs 的 build_server），
+# 必须在编译同一个进程环境里设置。
+if [ -n "$SERVER" ]; then
+  export CENKOR_MES_SERVER="${SERVER%/}"
+  echo "=== 注入服务端地址: $CENKOR_MES_SERVER ==="
+else
+  unset CENKOR_MES_SERVER || true
+  echo "=== 未指定服务端地址，安装后需在激活页手填 ==="
+fi
+
 PROFILE="release"
 BUILD_ARGS=""
 if [ "$DEBUG" -eq 1 ]; then

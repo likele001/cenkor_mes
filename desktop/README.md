@@ -63,6 +63,26 @@ chmod +x desktop/build.sh
 - `nsis/CenkorMES Board_<版本>_x64-setup.exe` —— 安装包，发给现场
 - `cenkor-mes-station.exe` —— 免安装裸程序
 
+### 把服务器地址编进包
+
+官方发行版靠这个做到装机零输入：打包时把地址写死进 exe，安装后激活页自动填好并锁定，现场只需输激活码。
+
+```powershell
+.\desktop\build.ps1 -Server https://mes.example.com
+```
+
+```bash
+./desktop/build.sh -u https://mes.example.com
+```
+
+实现是编译期常量：`src-tauri/src/cmd.rs` 的 `build_server` 用 `option_env!("CENKOR_MES_SERVER")` 读取，`build.rs` 声明了 `rerun-if-env-changed` 保证改地址会触发重编。由此带来的三条约束：
+
+- 地址和 exe 绑定，换服务器必须重新打包
+- 不传这个参数，编出来的包地址为空，由使用者在激活页手填——开源版就是这个行为
+- 已激活的机器以本机 `config.json` 保存的地址为准，优先级高于编译期地址
+
+地址值会削掉结尾的 `/`，写 `https://mes.example.com/` 和 `https://mes.example.com` 等价。
+
 ### 手动构建
 
 ```bash
