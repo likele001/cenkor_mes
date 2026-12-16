@@ -438,5 +438,10 @@
     "version": "v2.3.15",
     "release_date": "2026-12-15",
     "description": "## 修复\n\n- 后端测试 `test_event_catalog_shape` 断言未同步：生产自动化迁出为扩展时事件目录新增 `plan.updated`，事件总数由 30 变 31，测试仍断言 30，CI 后端测试因此失败。已更新断言与注释。\n\n## 升级影响\n\n无。纯测试修正，不涉及运行时代码、数据库结构或前端产物。与 v2.3.14 功能一致，可直接使用 v2.3.15。"
+  },
+  {
+    "version": "v2.3.16",
+    "release_date": "2026-12-16",
+    "description": "## 新增\n\n- **车间客户端桌面壳源码入库**：`desktop/`（Tauri 2 + Rust），一个壳承担看板（大屏，默认）与工位（`--mode=station`）两种角色，含 kiosk、开机自启、看门狗、设备指纹、本地配置与日志；附 Windows/Linux 一键构建脚本（`build.ps1` / `build.sh`）与 `desktop/README.md`。\n- **构建期注入服务端地址**：`build.ps1 -Server <url>` / `build.sh -u <url>` 编译时写入地址，激活页优先取已保存配置、其次取预置地址（只读锁定），最后才手填；开源版不传参行为不变。新增 `build_server` IPC 命令。\n\n## 优化\n\n- 激活页服务器地址占位符改为通用示例 `https://mes.example.com`，不再写死某个线上域名。\n- 根 README 增加桌面端章节与文档索引；`.gitignore` 补 Rust/Tauri 忽略规则，新增 `.gitattributes` 统一换行。\n\n## 升级影响\n\n无数据库与接口变动，前端仅激活页静态资源更新（已重建 `frontend-admin-pro/dist`）。无需额外迁移，可直接升级。"
   }
 ]
