@@ -185,6 +185,7 @@ pub fn win_maximize(app: AppHandle) -> Result<bool, String> {
 /// 返回值约定（前端 win_close 不用关心，内部 C 层用）：
 ///   6 = 是（最小化到托盘）  7 = 否（退出程序）  其他 = 关掉对话框，什么都不做
 #[cfg(windows)]
+#[allow(dead_code)]
 fn ask_close_action(title: &str) -> Option<bool> {
     use std::os::windows::ffi::OsStrExt;
     use std::ffi::OsStr;
@@ -216,24 +217,15 @@ fn ask_close_action(title: &str) -> Option<bool> {
 
 #[tauri::command]
 pub fn win_close(app: AppHandle) -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        match ask_close_action("CenkorMES") {
-            Some(true) => {
-                board_window(&app)?.hide().map_err(|e| e.to_string())
-            }
-            Some(false) => {
-                app.exit(0);
-                Ok(())
-            }
-            None => Ok(()),
-        }
-    }
-    #[cfg(not(windows))]
-    {
-        app.exit(0);
-        Ok(())
-    }
+    // 只收进托盘，不弹任何对话框。
+    //
+    // 历史教训（本机实测）：这里原本用 MessageBoxW 问「藏到托盘还是退出」，
+    // 但它跑在没有父窗口的线程上，会创建一个「存在、模态、却不可见」的对话框
+    // （窗口类 #32770，Visible=False）。它把整条 IPC 通道堵死，之后前端再调
+    // win_minimize / win_maximize 全部石沉大海——用户看到的就是
+    //「关闭、缩小、放大三个按钮一齐没反应」。
+    // 真退出走系统托盘菜单里的「退出 CenkorMES」。
+    board_window(&app)?.hide().map_err(|e| e.to_string())
 }
 
 /// 从托盘回到前台（托盘菜单和托盘左键都走这里）

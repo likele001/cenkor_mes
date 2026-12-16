@@ -94,58 +94,44 @@ pub fn run() {
                     let _ = win.set_closable(true);
                     let _ = win.set_skip_taskbar(false);
                     let _ = win.set_always_on_top(false);
-                    // 窗口不能大过屏幕，也不能让标题栏出屏。
-                    // center() 是按「工作区」居中的，而工作区扣掉了任务栏高度；
-                    // 窗口一旦比工作区高，中心点一算就把标题栏顶到屏幕外，
-                    // 用户看到的就是「没有最小化/最大化/关闭按钮」。
-                    // 所以尺寸按工作区算，位置也按工作区算，不用 center()。
-                    let monitor = win
-                        .current_monitor()
-                        .ok()
-                        .flatten()
-                        .or_else(|| win.primary_monitor().ok().flatten());
-                    match monitor {
-                        Some(m) => {
-                            let area = m.work_area();
-                            // 目标尺寸按「物理像素」定：屏宽扣 80、屏高扣 80，
-                            // 上限 1680×1000 —— 1080p 屏上再大就是浪费。
-                            let target_w =
-                                ((area.size.width as i32 - 80).max(1000) as u32).min(1680);
-                            let target_h =
-                                ((area.size.height as i32 - 80).max(620) as u32).min(1000);
-                            let _ = win.set_size(tauri::PhysicalSize::new(target_w, target_h));
-                            std::thread::sleep(std::time::Duration::from_millis(150));
-
-                            // 自校正：150% 缩放 + WebView 强制 1:1 的混合环境下，
-                            // 传进去的 PhysicalSize 不一定按原样落地，差得多就按比例补一次。
-                            if let Ok(actual) = win.outer_size() {
-                                if actual.width > 200 {
-                                    let diff = (actual.width as i64 - target_w as i64).abs();
-                                    if diff > 8 {
-                                        let ratio = target_w as f64 / actual.width as f64;
-                                        let _ = win.set_size(tauri::PhysicalSize::new(
-                                            (actual.width as f64 * ratio) as u32,
-                                            (actual.height as f64 * ratio) as u32,
-                                        ));
-                                        std::thread::sleep(std::time::Duration::from_millis(150));
-                                    }
-                                }
-                            }
-
-                            // 尺寸已保证不超过工作区，center() 此时安全，
-                            // 不会再出现「窗口比屏幕高、标题栏被顶到屏外」。
-                            let _ = win.center();
-                            log::info!(
-                                "window target {}x{}; work_area {}x{} @{}x",
-                                target_w,
-                                target_h,
-                                area.size.width,
-                                area.size.height,
-                                m.scale_factor()
-                            );
+                    // 尺寸/居中不在这里做。
+                    // 实测：setup 阶段窗口还没真正就绪，set_size 会被吞掉，
+                    // 窗口仍按 conf 的 1440×900 出现，在 1024×768 的小屏上被系统裁成
+                    //「屏幕+20」，右侧自绘标题栏的三颗按钮就露到屏幕外了。
+                    // 改到 on_page_load（页面加载完成、窗口就绪）里做一次。
+                    // 无边框窗口（decorations=false）在 Windows 上是纯 WS_POPUP 样式，
+                    // 里面没有 WS_MINIMIZEBOX / WS_MAXIMIZEBOX / WS_THICKFRAME。
+                    // 后果：win.minimize() / win.maximize() 都返回 Ok，但 Windows 直接忽略，
+                    // 前端表现就是「缩小、放大、关闭三颗按钮点了毫无反应」。
+                    // 这里把这三个样式位补回去：不画系统标题栏，但恢复最小化/最大化/拖边缩放。
+                    #[cfg(windows)]
+                    unsafe {
+                        use std::ffi::c_void;
+                        extern "system" {
+                            fn GetWindowLongW(hwnd: *mut c_void, index: i32) -> i32;
+                            fn SetWindowLongW(hwnd: *mut c_void, index: i32, value: i32) -> i32;
                         }
-                        None => log::warn!("monitor info unavailable, keep configured size"),
+                        const GWL_STYLE: i32 = -16;
+                        const WS_MINIMIZEBOX: i32 = 0x0002_0000;
+                        const WS_MAXIMIZEBOX: i32 = 0x0001_0000;
+                        const WS_THICKFRAME: i32 = 0x0004_0000;
+
+                        if let Ok(h) = win.hwnd() {
+                            let raw = h.0 as *mut c_void;
+                            let old = GetWindowLongW(raw, GWL_STYLE);
+                            let new = old
+                                | WS_MINIMIZEBOX
+                                | WS_MAXIMIZEBOX
+                                | WS_THICKFRAME;
+                            SetWindowLongW(raw, GWL_STYLE, new);
+                            log::info!(
+                                "window style patched: 0x{old:08X} -> 0x{new:08X} (min/max/resize enabled)"
+                            );
+                        } else {
+                            log::warn!("hwnd unavailable, minimize/maximize may not work");
+                        }
                     }
+
                     let _ = win.set_focus();
                     log::info!("window mode: normal (mode={})", cfg.mode);
                 }
@@ -210,6 +196,45 @@ pub fn run() {
 
             log::info!("CenkorMES Station started, mode={:?}", site_mode);
             Ok(())
+        })
+        // 窗口尺寸在这里做，只做一次（用户后面自己拉大拉小不被覆盖）。
+        // 时机比 setup 晚，此时窗口已就绪，set_size 才真正生效。
+        .on_page_load(|webview, payload| {
+            if !matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
+                return;
+            }
+            static FIT: std::sync::Once = std::sync::Once::new();
+            FIT.call_once(|| {
+                let app = webview.app_handle();
+                let Some(win) = app.get_webview_window("board") else {
+                    return;
+                };
+                // Kiosk 已经全屏，别去动它
+                if win.is_fullscreen().unwrap_or(false) {
+                    return;
+                }
+                let monitor = win
+                    .current_monitor()
+                    .ok()
+                    .flatten()
+                    .or_else(|| win.primary_monitor().ok().flatten());
+                if let Some(m) = monitor {
+                    let area = m.work_area();
+                    // 物理像素；宽高都留 60/80 边距，并且不超过 1680×1000
+                    let w = ((area.size.width as i32 - 60).clamp(900, 1680)) as u32;
+                    let h = ((area.size.height as i32 - 80).clamp(560, 1000)) as u32;
+                    let _ = win.set_size(tauri::PhysicalSize::new(w, h));
+                    let _ = win.center();
+                    log::info!(
+                        "window fitted {}x{} (work_area {}x{} @{}x)",
+                        w,
+                        h,
+                        area.size.width,
+                        area.size.height,
+                        m.scale_factor()
+                    );
+                }
+            });
         })
         .run(tauri::generate_context!())
         .expect("error while running CenkorMES Station");

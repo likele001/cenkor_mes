@@ -10,7 +10,7 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Mutex, Once};
 
 use tauri::AppHandle;
 
@@ -54,10 +54,39 @@ pub fn write_line(app: &AppHandle, level: &str, msg: &str) {
     }
 }
 
+/// 把 `log::*` 宏接到文件的适配器。
+struct FileLogger {
+    app: AppHandle,
+}
+
+impl log::Log for FileLogger {
+    fn enabled(&self, metadata: &log::Metadata) -> bool {
+        metadata.level() <= log::Level::Info
+    }
+
+    fn log(&self, record: &log::Record) {
+        if !self.enabled(record.metadata()) {
+            return;
+        }
+        let level = record.level().to_string().to_uppercase();
+        write_line(&self.app, &level, &format!("{}", record.args()));
+    }
+
+    fn flush(&self) {}
+}
+
 /// 初始化全局 logger，把 `log::*` 宏接到文件。
-/// 一期用最简实现：只保留 Error/Warn/Info 三档，不带模块名（文件小、可读）。
+///
+/// 之前这里只写了一句 "logging initialized" 就结束，没有真正 set_logger，
+/// 导致 setup 里所有 `log::info!("window mode: ...")` 全部被丢弃，
+/// 现场排障时日志只有一行、什么都看不出来。现在补齐 logger 注册。
 pub fn init(app: &AppHandle) {
-    let handle = app.clone();
-    // 一期全量记录；RUST_LOG 级别控制在二期加。
-    write_line(&handle, "INFO", "logging initialized");
+    static INIT: Once = Once::new();
+    INIT.call_once(|| {
+        let logger = Box::new(FileLogger { app: app.clone() });
+        if log::set_boxed_logger(logger).is_ok() {
+            log::set_max_level(log::LevelFilter::Info);
+        }
+    });
+    write_line(app, "INFO", "logging initialized");
 }
