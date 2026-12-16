@@ -177,3 +177,14 @@ cenkormes-source-v2.3.5-20261205_132532.tar.gz.sha256
 backend/uvicorn.out
 frontend-landing/.user.ini
 frontend-landing/.htaccess
+
+# ============================================================
+# Rust / Tauri 桌面端(desktop/)
+# ============================================================
+desktop/src-tauri/target/
+desktop/src-tauri/gen/
+desktop/frontend-dist/
+desktop/.cargo/
+desktop/release/
+**/*.rs.bk
+*.pdb

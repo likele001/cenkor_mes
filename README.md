@@ -485,6 +485,10 @@ cenkormes/
 │   ├── Dockerfile           # 后端镜像（已精简，纯 PyMySQL）
 │   └── requirements.txt
 ├── frontend-admin-pro/      # PC 管理后台 (Vue 3 + Element Plus)
+├── desktop/                 # 车间客户端（Tauri 2 + Rust 桌面壳）
+│   ├── src-tauri/           #   Rust 壳：kiosk、自启、看门狗、设备指纹
+│   ├── build.ps1            #   Windows 一键构建
+│   └── build.sh             #   Linux / macOS 一键构建
 ├── frontend-h5/             # H5 移动端 (Vue 3 + Vant 4)
 ├── lightmes-miniapp/        # 微信小程序 (uni-app, 员工版)
 ├── docker/
@@ -499,11 +503,24 @@ cenkormes/
 
 ---
 
+## 桌面客户端（车间大屏 / 工位机）
+
+`desktop/` 是 Tauri 2 + Rust 的桌面壳，同一个 exe 支持两种现场角色：车间看板（默认）与工位机（启动参数 `--mode=station`）。壳不含业务逻辑，页面复用 `frontend-admin-pro` 的构建产物，数据来自本仓库后端，所以三端要配套发版。
+
+```powershell
+.\desktop\build.ps1
+```
+
+产出 NSIS 安装包与免安装 exe，落在 `desktop/src-tauri/target/release/bundle/`。完整构建步骤、激活机制说明与现场部署要点见 [`desktop/README.md`](desktop/README.md)。
+
+---
+
 ## 文档
 
 - [部署指南 `docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) —— Docker 一键部署、手动部署、端口覆盖、Nginx 反代、离线安装包与多架构构建
 - [发版与升级说明 `docs/RELEASE_PROCESS.md`](docs/RELEASE_PROCESS.md) —— 发版 SOP、CI 出包链路、产物包规格、客户机升级与回滚、排错手册
 - [与商业版对比 `docs/cenkormes-vs-lightmes.html`](docs/cenkormes-vs-lightmes.html) —— 开源独立版与商业 SaaS 版的完整能力差异
+- [桌面客户端构建与部署 `desktop/README.md`](desktop/README.md) —— Tauri 壳构建、安装包产出、现场 Kiosk 部署要点
 - [安全公告 `SECURITY.md`](SECURITY.md) —— 安全策略与漏洞上报
 - [版本说明 `VERSION`](VERSION)
 

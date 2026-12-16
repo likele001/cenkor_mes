@@ -1,0 +1,41 @@
+[package]
+name = "cenkor-mes-station"
+version = "0.1.0"
+description = "CenkorMES Board / Station desktop client"
+edition = "2021"
+rust-version = "1.77"
+
+[lib]
+name = "cenkor_mes_station_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+tokio = { version = "1", features = ["time"] }
+chrono = { version = "0.4", features = ["serde"] }
+sha2 = "0.10"
+hex = "0.4"
+log = "0.4"
+
+# 说明：
+# - 一期（Board）不引入 rusqlite / serialport，保持安装包 ≤8MB。
+# - P1（报工工位）再加：
+#   rusqlite = { version = "0.32", features = ["bundled"] }
+#   serialport = "4"
+#   uuid = { version = "1", features = ["v7"] }
+# - 更新器二期启用：tauri-plugin-updater = "2"（同时在 tauri.conf.json 配 plugins.updater + 公钥）
+
+[profile.release]
+# release 优化：体积优先，兼顾编译内存。内存充足的机器可改 lto = true 与 codegen-units = 1 进一步压缩体积。
+codegen-units = 16
+lto = "thin"
+opt-level = "s"
+panic = "abort"
+strip = true

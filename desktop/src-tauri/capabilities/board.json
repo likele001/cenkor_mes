@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "board",
+  "description": "看板端能力白名单：只允许读配置、取设备标识、控制窗口、注册自启与看门狗。业务请求走 HTTP，不经 IPC。",
+  "windows": ["board"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-fullscreen",
+    "core:window:allow-set-always-on-top",
+    "core:window:allow-close",
+    "core:window:allow-minimize",
+    "core:webview:allow-set-webview-zoom"
+  ]
+}
