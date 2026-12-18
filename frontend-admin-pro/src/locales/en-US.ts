@@ -4169,7 +4169,7 @@ export default {
       "noData": "No data",
       "editTag": "Edit Tag",
       "createTag": "New Tag",
-      "colorPlaceholder": "e.g. #409EFF",
+      "colorPlaceholder": "e.g. #ea580c",
       "enable": "Enable",
       "cancel": "Cancel",
       "save": "Save",

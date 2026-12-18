@@ -510,6 +510,7 @@ const trendOption = computed(() => {
 })
 
 const rankOption = computed(() => {
+  void skin.value // 换配色后重算图表颜色
   const data = charts.value?.process_rank
   if (!data || data.length === 0) return null
   const names = data.map((r) => r.process_name || `${t('home.processPrefix')}${r.process_id}`).reverse()
@@ -527,7 +528,7 @@ const rankOption = computed(() => {
         type: 'bar' as const,
         data: goodQty,
         barWidth: 10,
-        itemStyle: { color: '#93c5fd', borderRadius: [0, 4, 4, 0] },
+        itemStyle: { color: brandColorLight(5), borderRadius: [0, 4, 4, 0] },
       },
       {
         name: t('home.badQty'),

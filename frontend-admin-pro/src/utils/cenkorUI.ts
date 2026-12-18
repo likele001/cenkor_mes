@@ -33,7 +33,7 @@ export const tokens = {
   input:
     'width:100%;padding:7px 8px;border:1px solid #d1d5db;border-radius:6px;box-sizing:border-box;font-size:13px;background:#fff;',
   btn: 'padding:6px 12px;border-radius:6px;border:1px solid transparent;cursor:pointer;font-size:13px;margin-right:6px;',
-  btnPrimary: 'background:#2563eb;color:#fff;',
+  btnPrimary: 'background:var(--brand-primary);color:#fff;',
   btnGhost: 'background:#fff;color:#374151;border-color:#d1d5db;',
   btnDanger: 'background:#fff;color:#dc2626;border-color:#fca5a5;',
   tag: 'display:inline-block;padding:2px 8px;border-radius:9999px;font-size:12px;',
@@ -188,7 +188,7 @@ export function createCenkorUI(adapter: CenkorAdapter) {
       error: 'background:#fef2f2;color:#b91c1c;',
       ok: 'background:#f0fdf4;color:#166534;',
       warn: 'background:#fffbeb;color:#b45309;',
-      info: 'background:#eff6ff;color:#1d4ed8;',
+      info: 'background:var(--brand-primary-weak);color:var(--brand-primary);',
     }
     return h('div', { style: `margin-bottom:12px;padding:10px 12px;border-radius:8px;font-size:13px;${theme[kind || 'info'] || theme.info}` }, text)
   }
@@ -200,7 +200,7 @@ export function createCenkorUI(adapter: CenkorAdapter) {
       return h('div', {
         style:
           'padding:7px 14px;border-radius:8px;cursor:pointer;font-size:14px;' +
-          (on ? 'background:#2563eb;color:#fff;' : 'background:#fff;color:#374151;border:1px solid #e5e7eb;'),
+          (on ? 'background:var(--brand-primary);color:#fff;' : 'background:#fff;color:#374151;border:1px solid #e5e7eb;'),
         onClick: () => onChange(t.key),
       }, t.label)
     }))
@@ -301,7 +301,7 @@ export function createCenkorUI(adapter: CenkorAdapter) {
         style:
           'min-width:32px;height:30px;padding:0 8px;border-radius:6px;font-size:13px;cursor:' +
           (disabled ? 'not-allowed;opacity:.45;' : 'pointer;') +
-          (on ? 'background:#2563eb;color:#fff;border:1px solid #2563eb;' : 'background:#fff;color:#374151;border:1px solid #e5e7eb;'),
+          (on ? 'background:var(--brand-primary);color:#fff;border:1px solid var(--brand-primary);' : 'background:#fff;color:#374151;border:1px solid #e5e7eb;'),
         disabled,
         onClick: disabled ? undefined : () => onChange(to),
       }, label)

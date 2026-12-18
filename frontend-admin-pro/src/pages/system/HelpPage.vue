@@ -407,8 +407,8 @@ function countSections(part: GuideSection): number {
 }
 
 .guide-content :deep(blockquote) {
-  border-left: 3px solid #3b82f6;
-  background-color: #f0f7ff;
+  border-left: 3px solid var(--brand-primary);
+  background-color: var(--brand-primary-weak);
   padding: 0.75rem 1rem;
   margin: 0.75rem 0;
   border-radius: 0 0.5rem 0.5rem 0;
@@ -422,7 +422,7 @@ function countSections(part: GuideSection): number {
 }
 
 .guide-search :deep(.el-input__wrapper:hover) {
-  box-shadow: 0 0 0 1px #3b82f6 inset;
+  box-shadow: 0 0 0 1px var(--brand-primary) inset;
 }
 
 .guide-section-item {

@@ -2047,7 +2047,7 @@ export default {
       "noData": "데이터 없음",
       "editTag": "태그 편집",
       "createTag": "태그 생성",
-      "colorPlaceholder": "예: #409EFF",
+      "colorPlaceholder": "예: #ea580c",
       "enable": "활성",
       "cancel": "취소",
       "save": "저장",

@@ -377,6 +377,7 @@ const trendChartOption = computed(() => {
 })
 
 const defectParetoOption = computed(() => {
+  void skin.value // 换配色后重算图表颜色
   const data = defectPareto.value
   if (!data || data.length === 0) return null
   const countLabel = t('reports.count')
@@ -409,7 +410,7 @@ const defectParetoOption = computed(() => {
         barWidth: 16,
         itemStyle: {
           color: (p: any) => {
-            const colors = ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899']
+            const colors = ['#ef4444', '#f59e0b', brandColor(), '#10b981', '#8b5cf6', '#ec4899']
             return colors[p.dataIndex % colors.length]
           },
           borderRadius: [4, 4, 0, 0],

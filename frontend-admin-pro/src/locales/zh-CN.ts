@@ -4217,7 +4217,7 @@ skuBatch: {
       noData: '暂无数据',
       editTag: '编辑标签',
       createTag: '新建标签',
-      colorPlaceholder: '如 #409EFF',
+      colorPlaceholder: '如 #ea580c',
       enable: '启用',
       cancel: '取消',
       save: '保存',

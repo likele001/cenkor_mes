@@ -113,6 +113,14 @@
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
 }
 
+/* 原生表单控件跟随主题色 */
+input[type='checkbox'],
+input[type='radio'],
+input[type='range'],
+progress {
+  accent-color: var(--brand-primary);
+}
+
 /* 按钮轻量 hover */
 .el-button {
   transition:
@@ -124,7 +132,7 @@
 
 .el-button--primary:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.22);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--brand-primary) 22%, transparent);
 }
 
 .el-input__wrapper {
@@ -282,7 +290,7 @@
 }
 
 .stat-card.tone-blue {
-  background: linear-gradient(135deg, #ecf5ff 0%, #ffffff 55%);
+  background: linear-gradient(135deg, var(--brand-primary-weak) 0%, #ffffff 55%);
 }
 
 .stat-card.tone-green {
@@ -307,8 +315,8 @@
 
 .stat-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(64, 158, 255, 0.08);
-  border-color: rgba(64, 158, 255, 0.2);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--brand-primary) 8%, transparent);
+  border-color: color-mix(in srgb, var(--brand-primary) 20%, transparent);
 }
 
 .stat-card .stat-value {
@@ -601,7 +609,7 @@ html.dark .el-table {
   --el-table-bg-color: var(--el-bg-color);
   --el-table-header-bg-color: #1d2330;
   --el-table-tr-bg-color: var(--el-bg-color);
-  --el-table-row-hover-bg-color: rgba(64, 158, 255, 0.12);
+  --el-table-row-hover-bg-color: color-mix(in srgb, var(--brand-primary) 12%, transparent);
 }
 
 html.dark .el-table th.el-table__cell {
