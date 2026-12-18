@@ -448,5 +448,10 @@
     "version": "v2.3.17",
     "release_date": "2026-12-16",
     "description": "## 变更\n\n- 桌面端打包脚本默认注入官方服务端地址：`build.ps1` 不传 `-Server`、`build.sh` 不传 `-u` 时自动以 `https://admin.mes.cenkor.site` 作为编译期地址打包，装机后激活页自动预填并锁定，现场只需输入激活码。\n- `build.sh` 支持用环境变量 `CENKOR_MES_SERVER` 覆盖默认地址；显式传空串（`-Server \"\"` / `-u \"\"`）仍可编出不注入地址的开源版包（激活页手填）。\n\n## 升级影响\n\n无数据库、接口与后端运行时变动，仅桌面端构建脚本与说明文档更新。服务端升级非必需，按需直接使用。"
+  },
+  {
+    "version": "v2.3.18",
+    "release_date": "2026-12-18",
+    "description": "## 优化\n\n- **后台配色统一收口**：清理 `frontend-admin-pro` 里遗留的品牌蓝硬编码，主按钮阴影、统计卡渐变/悬停、深色表格行悬停、扩展宿主 UI 基座（`CenkorUI` 的主按钮/激活页签/分页当前页/info 提示条）、帮助中心引用块与搜索框 focus 描边、首页与报表图表系列色全部改为读取 `--brand-primary` 及 Element Plus 派生变量，切换配色后图表随皮肤即时重算。\n- **原生表单控件跟随主题**：`checkbox / radio / range / progress` 增加 `accent-color: var(--brand-primary)`，不再显示浏览器默认蓝。\n- **扩展前端品牌色改走主题变量**：66 个扩展 `plugin.js` 共 430 处硬编码蓝（`#2563eb` / `#409eff` / `#1d4ed8` / `#eff6ff` / `#dbeafe` / `#93c5fd`）替换为 `var(--brand-primary)` 与 `--el-color-primary-*`；状态语义色（成功/警告/危险/处理中）保持原样。\n- 三语文案里的示例色值由 `#409EFF` 改为默认暖橙 `#ea580c`。\n\n## 升级影响\n\n无数据库与接口变动，仅前端静态资源与扩展前端包更新（已重建 `frontend-admin-pro/dist`）。扩展样式改动需重启后端或重新下发扩展前端脚本后生效。"
   }
 ]
