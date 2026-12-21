@@ -141,7 +141,7 @@ pydantic==2.13.4
 pydantic-settings==2.2.0
 pydantic_core==2.46.4
 Pygments==2.20.0
-PyJWT==2.14.0
+PyJWT==2.15.0
 PyMySQL==1.1.1
 pyOpenSSL==26.5.1
 pyparsing==3.3.2
