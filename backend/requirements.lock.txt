@@ -145,7 +145,7 @@ PyJWT==2.14.0
 PyMySQL==1.1.1
 pyOpenSSL==26.5.1
 pyparsing==3.3.2
-pypdf==7.0.0
+pypdf==7.2.0
 PyPika==0.51.1
 pypng==0.20220715.0
 pyproject_hooks==1.2.0
