@@ -185,7 +185,7 @@ typer==0.27.0
 typing-inspection==0.4.2
 typing_extensions==4.16.0
 tzdata==2026.3
-ujson==5.13.0
+ujson==6.0.0
 urllib3==2.8.0
 uvicorn==0.27.0
 uvloop==0.22.1
